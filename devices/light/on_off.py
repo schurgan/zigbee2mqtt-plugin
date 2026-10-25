@@ -23,7 +23,7 @@ class OnOffLight(Device):
         state_value_key = self.state_feature['property']
         
         if state_value_key in value:
-            return value[state_value_key].lower()
+            return value[state_value_key].lower() if isinstance(value[state_value_key], str) else None
         else:
             return None
 
