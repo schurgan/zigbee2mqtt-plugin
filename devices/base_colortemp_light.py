@@ -55,10 +55,12 @@ class BaseRGBWLight(Device):
                 
         signal_level = message.get_signal_level()
         
-        if "state" in message.raw:
-            if message.raw['state'].upper()=='OFF':
+        state = message.raw.get('state')
+
+        if isinstance(state, str):
+            if state.upper() == 'OFF':
                 n_value = 0
-            else:
+            elif state.upper() == 'ON':
                 n_value = 1
 
         if "color" in message.raw:
