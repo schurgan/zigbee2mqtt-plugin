@@ -96,7 +96,10 @@ class DevicesManager:
         return adapter.handle_domoticz_command(parent_id, unit, command, level, color)
 
     def remove(self, friendly_name):
-        adapter = self.get_device_by_name(friendly_name)
-        if adapter is None:
+        for device_id, adapter in list(self.devices.items()):
+            if adapter.zigbee_device.get('friendly_name') != friendly_name:
+                continue
+            adapter.remove()
+            # Prevent late retained MQTT state from recreating deleted widgets.
+            del self.devices[device_id]
             return
-        adapter.remove()
