@@ -60,12 +60,9 @@ class DevicesManager:
             else:
                 current_devices[device_id] = UniversalAdapter(item)
 
-        # The bridge device list is authoritative. Remove DomoticzEx Units only
-        # for devices that disappeared from the list; keep their Unit maps for re-pair.
-        for device_id, old_adapter in previous_devices.items():
-            if device_id not in current_devices:
-                old_adapter.remove()
-
+        # Keep Domoticz widgets for devices removed outside this plugin or when
+        # the user chose not to remove them in the API dialog. Explicit removal
+        # is handled by remove(); stale adapters are simply no longer commandable.
         self.devices = current_devices
 
     def get_device_by_id(self, ieee_addr):
