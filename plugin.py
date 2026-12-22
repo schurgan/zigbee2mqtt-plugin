@@ -116,6 +116,8 @@ class BasePlugin:
             return self.publishToMqtt(data['topic'], data['payload'])
         elif command == 'remove_device':
             return self.devices_manager.remove(data)
+        elif command == 'remove_group':
+            return self.groups_manager.remove(data)
         else:
             Domoticz.Error('Internal API command "' + command +'" is not supported by plugin')
 
