@@ -278,6 +278,52 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(unit.sValue, "Off")
         self.assertTrue(unit.last_update_options["Log"])
 
+    def test_generic_plug_detection_uses_writable_state_and_plug_features(self):
+        from devices_manager import is_generic_plug
+
+        socket = {
+            "definition": {
+                "exposes": [
+                    {"type": "switch", "features": [
+                        {"type": "binary", "name": "state", "access": 3},
+                        {"type": "enum", "name": "power_outage_memory", "access": 1},
+                    ]}
+                ]
+            }
+        }
+        self.assertTrue(is_generic_plug(socket))
+
+        metered_socket = {
+            "definition": {
+                "exposes": [
+                    {"type": "binary", "name": "state", "access": 3},
+                    {"type": "numeric", "name": "voltage", "access": 1},
+                    {"type": "numeric", "name": "current", "access": 1},
+                ]
+            }
+        }
+        self.assertTrue(is_generic_plug(metered_socket))
+
+        ordinary_switch = {
+            "definition": {
+                "exposes": [
+                    {"type": "binary", "name": "state", "access": 3},
+                    {"type": "numeric", "name": "linkquality", "access": 1},
+                ]
+            }
+        }
+        self.assertFalse(is_generic_plug(ordinary_switch))
+
+        read_only_sensor = {
+            "definition": {
+                "exposes": [
+                    {"type": "binary", "name": "state", "access": 1},
+                    {"type": "numeric", "name": "power", "access": 1},
+                ]
+            }
+        }
+        self.assertFalse(is_generic_plug(read_only_sensor))
+
     def test_plug_power_prefers_direct_value_and_calculates_fallback(self):
         from adapters.generic.plug import PlugAdapter
         from zigbee_message import ZigbeeMessage
