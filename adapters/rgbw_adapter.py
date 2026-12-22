@@ -1,4 +1,4 @@
-import Domoticz
+import DomoticzEx as Domoticz
 from adapters.base_adapter import Adapter
 from adapters.generic.mixins.rgb import RGBMixin
 from devices.rgbw_light import RGBWLight
