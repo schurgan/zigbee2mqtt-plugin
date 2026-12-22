@@ -121,6 +121,12 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertTrue(self.runtime.delete_unit(parent, 1))
         self.assertIsNone(self.runtime.get_unit(parent, 1))
 
+        # Re-pairing the same feature reuses its stable Unit number, not a new one.
+        self.assertEqual(self.runtime.reserve_unit(parent, "endpoint_state"), 1)
+        recreated = self.runtime.create_unit(1, parent, "Test switch again", TypeName="Switch")
+        self.assertIs(recreated, self.runtime.get_unit(parent, 1))
+        self.assertEqual(recreated.Name, "Test switch again")
+
     def test_refuses_unmapped_existing_units(self):
         parent = "Z2MEX_00124b001234abcd"
         self.runtime.create_unit(7, parent, "Foreign unit", TypeName="Text")
