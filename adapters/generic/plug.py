@@ -96,15 +96,20 @@ class PlugAdapter(OnOffSwitchAdapter):
         power_unit = domoticz.get_unit_for_alias(parent_id, 'power')
         if power_unit is not None:
             old_power = domoticz.get_unit(parent_id, power_unit)
-            old_name = str(getattr(old_power, 'Name', '')).lower()
             old_type = getattr(old_power, 'TypeName', None)
-            if old_power is not None and (
-                old_type != 'Custom'
-                or 'outage' in old_name
-                or 'memory' in old_name
-                or 'energy' in old_name
-            ):
-                domoticz.delete_unit_alias(parent_id, 'power')
+            if old_power is not None and old_type != 'kWh':
+                # Domoticz does not safely convert a Custom sensor into a kWh
+                # meter in place. Keep its history and reserve its Unit under
+                # an archive alias; the new kWh meter receives a fresh Unit.
+                assignments = domoticz.get_unit_assignments(parent_id)
+                archive_alias = '_legacy_duplicate_power_' + str(power_unit)
+                suffix = 1
+                while archive_alias in assignments:
+                    suffix += 1
+                    archive_alias = (
+                        '_legacy_duplicate_power_' + str(power_unit) + '_' + str(suffix)
+                    )
+                domoticz.migrate_unit_alias(parent_id, 'power', archive_alias)
 
         super().register()
 
