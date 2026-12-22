@@ -1,4 +1,5 @@
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 
@@ -17,11 +18,8 @@ class BooleanSensor(Device):
             Domoticz.Error('Sensor type is not specified')
             return
 
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, Type=244, Subtype=73, Switchtype=self.sensor_type).Create()
+        return domoticz.create_unit(unit, device_id, device_name, Type=244, Subtype=73, Switchtype=self.sensor_type)
 
-    def update_device(self, device, values):	
-        if values['nValue'] != device.nValue or values['sValue'] != device.sValue:	
-            super().update_device(device, values)	
 
     def get_numeric_value(self, value, device):
         return 1 if value else 0

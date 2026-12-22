@@ -1,4 +1,5 @@
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 
@@ -11,7 +12,7 @@ class OnOffSwitch(Device):
         self.icon = icon_number
 
     def create_device(self, unit, device_id, device_name):
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, TypeName="Switch", Image=self.icon).Create()
+        return domoticz.create_unit(unit, device_id, device_name, TypeName="Switch", Image=self.icon)
 
     def get_numeric_value(self, value, device):
         if (value.lower() == 'on'):
@@ -25,17 +26,28 @@ class OnOffSwitch(Device):
         n_value = self.get_numeric_value(value, device)
         return 'On' if n_value == 1 else 'Off'
 
-    def update_device(self, device, values):	
-        if values['nValue'] != device.nValue or values['sValue'] != device.sValue:	
-            super().update_device(device, values)
-    
+    def update_device(self, device, values, log=True):
+        # A switch notification must represent a real state transition.
+        # Battery/link-quality changes alone must not emit a Domoticz Update,
+        # because event-based notifications may react to every Update call.
+        state_changed = (
+            values.get('nValue', device.nValue) != device.nValue
+            or values.get('sValue', device.sValue) != device.sValue
+        )
+        if state_changed:
+            super().update_device(device, values, log=True)
+
     def handle_command(self, device_data, command, level, color):
-        device_address = device_data['ieee_addr']
-        device = self.get_device(device_address, self.alias)
+        device = self.get_device(device_data['ieee_addr'], self.alias)
+        if device is None:
+            Domoticz.Error(
+                'Command "' + command + '" received for missing switch "' + self.alias + '"'
+            )
+            return
 
-        Domoticz.Debug('Command "' + command + '" from device "' + device.Name + '"')
-
-        self.update_device(device, {
-            'nValue': self.get_numeric_value(command, device),
-            'sValue': self.get_string_value(command, device)
-        })
+        Domoticz.Debug(
+            'Command "' + command + '" sent for device "' + device.Name
+            + '"; waiting for MQTT state confirmation'
+        )
+        # Do not update Domoticz optimistically. The displayed state is changed
+        # only when Zigbee2MQTT publishes the resulting device state.

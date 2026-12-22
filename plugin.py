@@ -1,5 +1,5 @@
 """
-<plugin key="Zigbee2MQTT" name="Zigbee2MQTT" version="3.0.0" externallink="https://github.com/schurgan/zigbee2mqtt-plugin">
+<plugin key="Zigbee2MQTTEx" name="Zigbee2MQTTEx" version="3.1.0" externallink="https://github.com/schurgan/zigbee2mqtt-plugin">
     <description>
       <h2>Zigbee2MQTT Plugin</h2>
         <p>Plugin to add support for <a href="https://github.com/Koenkk/zigbee2mqtt">zigbee2mqtt</a> project</p>
@@ -49,7 +49,7 @@
     </params>
 </plugin>
 """
-import Domoticz
+import DomoticzEx as Domoticz
 import json
 import time
 import re
@@ -93,22 +93,22 @@ class BasePlugin:
         self.uninstall()
 
 
-    def onCommand(self, Unit, Command, Level, Color):
-        Domoticz.Debug("onCommand: " + Command + ", level (" + str(Level) + ") Color:" + Color)
+    def onCommand(self, DeviceID, Unit, Command, Level, Color):
+        Domoticz.Debug(
+            "onCommand: " + Command + ", parent (" + str(DeviceID)
+            + "), unit (" + str(Unit) + "), level (" + str(Level)
+            + ") Color:" + str(Color)
+        )
 
-        message = None
-        device = Devices[Unit] #Devices is Domoticz collection of devices for this hardware
-        device_params = device.DeviceID.split('_')
-        entity_id = device_params[0]
+        message = self.devices_manager.handle_command(
+            DeviceID, Unit, Command, Level, Color
+        )
+        if message is None:
+            message = self.groups_manager.handle_command(
+                DeviceID, Unit, Command, Level, Color
+            )
 
-        if (self.devices_manager.get_device_by_id(entity_id) != None):
-            message = self.devices_manager.handle_command(device, Command, Level, Color)
-        elif(self.groups_manager.get_group_by_deviceid(device.DeviceID) != None):
-            message = self.groups_manager.handle_command(device, Command, Level, Color)
-        else:
-            Domoticz.Log('Can\'t process command from device "' + device.Name + '"')
-
-        if (message != None):
+        if message is not None:
             self.publishToMqtt(message['topic'], message['payload'])
 
     def onApiCommand(self, command, data):
@@ -116,6 +116,8 @@ class BasePlugin:
             return self.publishToMqtt(data['topic'], data['payload'])
         elif command == 'remove_device':
             return self.devices_manager.remove(data)
+        elif command == 'remove_group':
+            return self.groups_manager.remove(data)
         else:
             Domoticz.Error('Internal API command "' + command +'" is not supported by plugin')
 
@@ -129,9 +131,8 @@ class BasePlugin:
     def onDisconnect(self, Connection):
         self.mqttClient.onDisconnect(Connection)
 
-    def onDeviceModified(self, unit):
-        if (unit == 255):
-            self.api.handle_request(Devices[unit].sValue)
+    def onDeviceModified(self, DeviceID, Unit):
+        if self.api.handle_device_modified(DeviceID, Unit):
             return
 
     def onMessage(self, Connection, Data):
@@ -220,15 +221,15 @@ class BasePlugin:
         try:
             source_path = os.path.dirname(os.path.abspath(__file__)) + '/frontend'
             templates_path = os.path.abspath(source_path + '/../../../www/templates')
-            dst_plugin_path = templates_path + '/zigbee2mqtt'
+            dst_plugin_path = templates_path + '/zigbee2mqtt_ex'
 
             Domoticz.Debug('Copying files from ' + source_path + ' to ' + templates_path)
 
             if not (os.path.isdir(dst_plugin_path)):
                 os.makedirs(dst_plugin_path)
 
-            copy2(source_path + '/zigbee2mqtt.html', templates_path)
-            copy2(source_path + '/zigbee2mqtt.js', templates_path)
+            copy2(source_path + '/zigbee2mqtt.html', templates_path + '/zigbee2mqtt_ex.html')
+            copy2(source_path + '/zigbee2mqtt.js', templates_path + '/zigbee2mqtt_ex.js')
             copy2(source_path + '/zigbee_devices.js', dst_plugin_path)
             copy2(source_path + '/zigbee_groups.js', dst_plugin_path)
             copy2(source_path + '/libs/leaflet.js', dst_plugin_path)
@@ -245,24 +246,28 @@ class BasePlugin:
         Domoticz.Log('Uninstalling plugin custom page...')
 
         try:
-            templates_path = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../../www/templates')
-            dst_plugin_path = templates_path + '/zigbee2mqtt'
+            templates_path = os.path.abspath(
+                os.path.dirname(os.path.abspath(__file__)) + '/../../../www/templates'
+            )
+            dst_plugin_path = templates_path + '/zigbee2mqtt_ex'
 
-            Domoticz.Debug('Removing files from ' + templates_path)
+            Domoticz.Debug('Removing only the DomoticzEx test page from ' + templates_path)
 
-            if (os.path.isdir(dst_plugin_path)):
+            if os.path.isdir(dst_plugin_path):
                 rmtree(dst_plugin_path)
 
-            if os.path.exists(templates_path + "/zigbee2mqtt.html"):
-                os.remove(templates_path + "/zigbee2mqtt.html")
-
-            if os.path.exists(templates_path + "/zigbee2mqtt.js"):
-                os.remove(templates_path + "/zigbee2mqtt.js")
+            test_html = templates_path + "/zigbee2mqtt_ex.html"
+            test_js = templates_path + "/zigbee2mqtt_ex.js"
+            if os.path.exists(test_html):
+                os.remove(test_html)
+            if os.path.exists(test_js):
+                os.remove(test_js)
 
             Domoticz.Log('Uninstalling plugin custom page completed.')
         except Exception as e:
             Domoticz.Error('Error during uninstalling plugin custom page')
             Domoticz.Error(repr(e))
+
 
 
 global _plugin
@@ -280,9 +285,9 @@ def onConnect(Connection, Status, Description):
     global _plugin
     _plugin.onConnect(Connection, Status, Description)
 
-def onDeviceModified(Unit):
+def onDeviceModified(DeviceID, Unit):
     global _plugin
-    _plugin.onDeviceModified(Unit)
+    _plugin.onDeviceModified(DeviceID, Unit)
 
 def onDisconnect(Connection):
     global _plugin
@@ -292,9 +297,9 @@ def onMessage(Connection, Data):
     global _plugin
     _plugin.onMessage(Connection, Data)
 
-def onCommand(Unit, Command, Level, Color):
+def onCommand(DeviceID, Unit, Command, Level, Color):
     global _plugin
-    _plugin.onCommand(Unit, Command, Level, Color)
+    _plugin.onCommand(DeviceID, Unit, Command, Level, Color)
 
 def onHeartbeat():
     global _plugin

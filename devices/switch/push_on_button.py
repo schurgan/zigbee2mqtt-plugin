@@ -1,10 +1,11 @@
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 
 class PushOnButton(Device):
     def create_device(self, unit, device_id, device_name):
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, Type=244, Subtype=73, Switchtype=9).Create()
+        return domoticz.create_unit(unit, device_id, device_name, Type=244, Subtype=73, Switchtype=9)
 
     def get_numeric_value(self, value, device):
         return 1 if value.lower() == 'on' else 0
@@ -18,7 +19,7 @@ class PushOnButton(Device):
 
         Domoticz.Debug('Command "' + command + '" from device "' + device.Name + '"')
 
-        device.Update(
-            nValue=self.get_numeric_value(command, device),
-            sValue=self.get_string_value(command, device)
-        )
+        self.update_device(device, {
+            'nValue': self.get_numeric_value(command, device),
+            'sValue': self.get_string_value(command, device)
+        })

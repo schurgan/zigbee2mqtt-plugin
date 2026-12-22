@@ -1,6 +1,6 @@
 <div id="plugin-view"></div>
 
-<link rel="stylesheet" href="/templates/zigbee2mqtt/leaflet.css">
+<link rel="stylesheet" href="/templates/zigbee2mqtt_ex/leaflet.css">
 
 <style>
     .leaflet-container {
@@ -410,7 +410,7 @@
 </script>
 
 <script>
-    require(['../templates/zigbee2mqtt'], function() {
+    require(['../templates/zigbee2mqtt_ex'], function() {
         angular.element(document).injector().invoke(function($compile) {
             var $div = angular.element('<zigbee2mqtt-plugin></zigbee2mqtt-plugin>');
             angular.element('#plugin-view').append($div);
