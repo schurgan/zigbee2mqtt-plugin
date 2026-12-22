@@ -1,7 +1,39 @@
 import domoticz
 from adapters import adapter_by_model
+from adapters.generic.plug import PlugAdapter
 from zigbee_message import ZigbeeMessage
 from adapter import UniversalAdapter
+
+
+def _iter_exposed_features(exposes):
+    """Yield named Zigbee2MQTT features, including nested switch/climate features."""
+    for item in exposes or []:
+        if not isinstance(item, dict):
+            continue
+        yield item
+        yield from _iter_exposed_features(item.get('features', []))
+
+
+def _is_writable_state(feature):
+    if feature.get('name') != 'state':
+        return False
+    access = feature.get('access', 0)
+    return bool(access & 1) and bool(access & 2)
+
+
+def is_generic_plug(zigbee_device):
+    """Identify unlisted smart plugs by their exposed writable state and plug features."""
+    definition = zigbee_device.get('definition') or {}
+    features = list(_iter_exposed_features(definition.get('exposes', [])))
+    has_writable_state = any(_is_writable_state(feature) for feature in features)
+    if not has_writable_state:
+        return False
+
+    names = {feature.get('name') for feature in features}
+    # power_outage_memory is a strong plug indicator even on sockets without metering.
+    return bool(names.intersection({
+        'power_outage_memory', 'power', 'voltage', 'current'
+    }))
 
 
 class DevicesManager:
@@ -24,7 +56,6 @@ class DevicesManager:
 
             if 'definition' not in item:
                 domoticz.error(item.get('friendly_name', device_id) + ': device definition not found')
-                # Keep the previous adapter while the bridge reports an incomplete interview.
                 if device_id in previous_devices:
                     current_devices[device_id] = previous_devices[device_id]
                 continue
@@ -44,15 +75,17 @@ class DevicesManager:
                     old_definition.get('model') != model
                     or old_definition.get('exposes') != item['definition'].get('exposes')
                 ):
-                    # Rebuild widgets only if the device's feature definition changed.
                     old_adapter.remove()
                 elif old_data.get('friendly_name') == item.get('friendly_name'):
-                    # Keep the existing adapter and its widget objects for an unchanged device.
                     current_devices[device_id] = old_adapter
                     continue
 
-            if model in adapter_by_model:
-                adapter = adapter_by_model[model](domoticz.get_devices())
+            adapter_type = adapter_by_model.get(model)
+            if adapter_type is None and is_generic_plug(item):
+                adapter_type = PlugAdapter
+
+            if adapter_type is not None:
+                adapter = adapter_type(domoticz.get_devices())
                 adapter.name = item['friendly_name']
                 adapter.zigbee_device = item
                 adapter.register()
@@ -60,9 +93,6 @@ class DevicesManager:
             else:
                 current_devices[device_id] = UniversalAdapter(item)
 
-        # Keep Domoticz widgets for devices removed outside this plugin or when
-        # the user chose not to remove them in the API dialog. Explicit removal
-        # is handled by remove(); stale adapters are simply no longer commandable.
         self.devices = current_devices
 
     def get_device_by_id(self, ieee_addr):
@@ -100,6 +130,5 @@ class DevicesManager:
             if adapter.zigbee_device.get('friendly_name') != friendly_name:
                 continue
             adapter.remove()
-            # Prevent late retained MQTT state from recreating deleted widgets.
             del self.devices[device_id]
             return
