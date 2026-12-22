@@ -178,7 +178,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
                 return self.signal
 
         data = {
-            "ieee_addr": "00124b001234abcd",
+            "ieee_addr": "0x00124b001234abcd",
             "friendly_name": "Test device",
         }
         device_logic = TestDevice(fake_plugin.Devices, "state", "state")
