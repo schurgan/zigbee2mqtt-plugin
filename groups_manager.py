@@ -87,6 +87,13 @@ class GroupsManager:
             return None
         return adapter.handle_domoticz_command(parent_id, unit, command, level, color)
 
+    def remove(self, group_name):
+        adapter = self.groups.get(group_name)
+        if adapter is None:
+            return
+        adapter.remove()
+        self.groups.pop(group_name, None)
+
     def _get_group_address_by_name(self, friendly_name):
         # Keep the complete name as the in-memory key; parent IDs are hashed separately.
         return friendly_name
