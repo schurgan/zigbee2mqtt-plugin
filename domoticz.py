@@ -115,9 +115,9 @@ def get_unit(parent_id, unit):
         return None
     parent = devices[parent_id]
     units = getattr(parent, "Units", None)
-    if units is None:
+    if units is None or unit not in units:
         return None
-    return units.get(unit)
+    return units[unit]
 
 
 def get_existing_unit(parent_id, unit):
