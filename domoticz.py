@@ -98,6 +98,20 @@ def save_unit_assignments(parent_id, assignments):
 def reserve_unit(parent_id, alias):
     """Return a stable Unit for alias, persisting new assignments before creation."""
     assignments = get_unit_assignments(parent_id)
+
+    # Refuse to allocate around units whose identities are not in our persistent
+    # map. This prevents accidental takeover of manually-created or foreign Units.
+    existing_parent = get_devices()
+    if existing_parent is not None and parent_id in existing_parent:
+        parent_units = getattr(existing_parent[parent_id], "Units", {})
+        mapped_units = set(assignments.values())
+        unmanaged_units = set(parent_units.keys()) - mapped_units
+        if unmanaged_units:
+            raise RuntimeError(
+                "parent contains Units without Zigbee2MQTTEx assignments: "
+                + ", ".join(str(item) for item in sorted(unmanaged_units))
+            )
+
     previous = assignments.get(alias)
     unit = allocate_unit(alias, assignments)
     if previous is None:
