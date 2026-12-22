@@ -1,3 +1,4 @@
+import domoticz
 from adapters.on_off_switch_adapter import OnOffSwitchAdapter
 from devices.sensor.power import PowerSensor
 
@@ -8,6 +9,15 @@ class OnOffKwhAdapter(OnOffSwitchAdapter):
         self._last_voltage = None
         self._last_current = None
         self.devices.append(PowerSensor(devices, 'power', 'power', ' (Power)'))
+
+    def register(self):
+        device_data = self._get_legacy_device_data()
+        if device_data is None:
+            return
+        parent_id = domoticz.get_parent_device_id(device_data)
+        # The former combined power/energy kWh child is obsolete.
+        domoticz.delete_unit_alias(parent_id, "kwh")
+        super().register()
 
     def convert_message(self, message):
         message = super().convert_message(message)
@@ -26,7 +36,6 @@ class OnOffKwhAdapter(OnOffSwitchAdapter):
             return message
 
         if self._last_voltage is not None and self._last_current is not None:
-            # Approximation of apparent power; actual active power needs power factor.
             raw['power'] = self._last_voltage * self._last_current
 
         return message
