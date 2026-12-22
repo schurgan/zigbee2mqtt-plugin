@@ -185,10 +185,19 @@ def update_device(device, values):
 
 def delete_unit(parent_id, unit):
     """Delete only the specified child Unit; never delete a parent implicitly."""
-    device = get_unit(parent_id, unit)
-    if device is None:
+    devices = get_devices()
+    if devices is None or parent_id not in devices:
         return False
-    device.Delete()
+
+    parent = devices[parent_id]
+    units = getattr(parent, "Units", None)
+    if units is None or unit not in units:
+        return False
+
+    units[unit].Delete()
+    # DomoticzEx keeps deleted Units in its in-memory collection until explicitly
+    # removed by the plugin. Mirror the upstream lifecycle to allow safe re-create.
+    units.pop(unit, None)
     return True
 
 
