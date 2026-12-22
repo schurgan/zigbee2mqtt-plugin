@@ -1,4 +1,5 @@
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 
@@ -12,7 +13,7 @@ class KwhSensor(Device):
         options = {}
         options['EnergyMeterMode'] = '1'
 
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, TypeName="kWh", Options=options).Create()
+        return domoticz.create_unit(unit, device_id, device_name, TypeName="kWh", Options=options)
 
     def get_message_value(self, message):
         value = []
