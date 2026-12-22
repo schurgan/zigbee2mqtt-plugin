@@ -128,9 +128,11 @@ class Device:
             domoticz.debug('Received heartbeat message from device "' + device.Name + '"')
             return None
 
+        battery_level = message.get_battery_level()
+        signal_level = message.get_signal_level()
         device_values = {
-            'BatteryLevel': message.get_battery_level() or device.BatteryLevel,
-            'SignalLevel': message.get_signal_level() or device.SignalLevel,
+            'BatteryLevel': device.BatteryLevel if battery_level is None else battery_level,
+            'SignalLevel': device.SignalLevel if signal_level is None else signal_level,
         }
         device_values.update(self.get_device_args(value, device, message))
 
