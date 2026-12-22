@@ -55,13 +55,22 @@ def save_unit_assignments(parent_id, assignments):
 
 def migrate_unit_alias(parent_id, old_alias, new_alias):
     """Move a legacy alias without changing Unit identity; never guess on conflicts."""
-    assignments = get_unit_assignments(parent_id)
+    key = storage_key_for_parent(parent_id)
+    config = _configuration()
+    raw = config.get(key, {})
+    if not isinstance(raw, dict): raise RuntimeError("Stored DomoticzEx Unit map is not a dictionary: " + parent_id)
+    assignments = dict(raw)
     old_unit, new_unit = assignments.get(old_alias), assignments.get(new_alias)
     if old_unit is None: return "missing"
+    for alias, unit in assignments.items():
+        if not isinstance(alias, str) or not alias: raise RuntimeError("Invalid alias in stored DomoticzEx Unit map: " + repr(alias))
+        if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254: raise RuntimeError("Invalid Unit in stored DomoticzEx Unit map: " + repr(unit))
     if new_unit is not None:
         if new_unit == old_unit:
             del assignments[old_alias]
-            save_unit_assignments(parent_id, assignments)
+            config[key] = assignments
+            Domoticz.Configuration(config)
+            if _configuration().get(key) != assignments: raise RuntimeError("Could not persist merged alias map for " + parent_id)
             return "merged"
         return "conflict"
     assignments[new_alias] = old_unit
