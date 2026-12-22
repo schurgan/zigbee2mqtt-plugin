@@ -42,12 +42,6 @@ def allocate_unit(alias, assignments):
     never renumbered. New aliases receive the lowest free unit in 1..254.
     """
     alias = normalize_alias(alias)
-    if alias in assignments:
-        unit = assignments[alias]
-        if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
-            raise ValueError("stored unit for alias is invalid")
-        return unit
-
     used = set()
     for key, value in assignments.items():
         normalize_alias(key)
@@ -56,6 +50,9 @@ def allocate_unit(alias, assignments):
         if value in used:
             raise ValueError("duplicate stored unit assignment")
         used.add(value)
+
+    if alias in assignments:
+        return assignments[alias]
 
     for unit in range(1, 255):
         if unit not in used:
