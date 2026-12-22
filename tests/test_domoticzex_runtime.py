@@ -177,15 +177,15 @@ class DomoticzExRuntimeTests(unittest.TestCase):
 
         result = self.runtime.migrate_unit_alias(parent, "state", "switch")
 
-        self.assertEqual(result, "preserved_active")
+        self.assertEqual(result, "restored_legacy")
         assignments = self.runtime.get_unit_assignments(parent)
-        self.assertEqual(assignments["switch"], 2)
-        self.assertEqual(assignments["_legacy_duplicate_state_1"], 1)
+        self.assertEqual(assignments["switch"], 1)
+        self.assertEqual(assignments["_legacy_duplicate_switch_2"], 2)
         self.assertIs(self.runtime.get_unit(parent, 1), legacy)
         self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
 
-        # The real plug adapter must continue using the confirmed working
-        # Unit 2 and keep the legacy Unit 1 reserved and untouched.
+        # The real plug adapter must use the history-bearing Unit 1 and keep
+        # the duplicate Unit 2 reserved and untouched.
         from adapters.generic.plug import PlugAdapter
         adapter = PlugAdapter(fake_plugin.Devices)
         adapter.name = "Test plug"
@@ -199,11 +199,11 @@ class DomoticzExRuntimeTests(unittest.TestCase):
             }
         }
         adapter.register()
-        self.assertIs(adapter.switch.get_device(), duplicate)
-        self.assertIs(self.runtime.get_unit(parent, 1), legacy)
+        self.assertIs(adapter.switch.get_device(), legacy)
+        self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
         self.assertEqual(
-            self.runtime.get_unit_for_alias(parent, "_legacy_duplicate_state_1"),
-            1
+            self.runtime.get_unit_for_alias(parent, "_legacy_duplicate_switch_2"),
+            2
         )
         # Both physical Units remain accounted for, so allocation is safe.
         self.assertEqual(self.runtime.reserve_unit(parent, "power"), 4)
