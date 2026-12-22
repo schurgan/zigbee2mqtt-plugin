@@ -9,32 +9,64 @@ class DevicesManager:
         self.devices = {}
 
     def set_devices(self, zigbee_devices):
-        self.devices = {}
+        previous_devices = self.devices
+        current_devices = {}
 
         for item in zigbee_devices:
-            device_id = item['ieee_address']
+            device_id = item.get('ieee_address')
+            if not device_id:
+                domoticz.error('Skipping Zigbee device without ieee_address')
+                continue
 
             if item.get('type') == 'Coordinator':
                 domoticz.debug('Coordinator address is ' + device_id)
                 continue
 
             if 'definition' not in item:
-                domoticz.error(item['friendly_name'] + ': device definition not found')
+                domoticz.error(item.get('friendly_name', device_id) + ': device definition not found')
+                # Keep the previous adapter while the bridge reports an incomplete interview.
+                if device_id in previous_devices:
+                    current_devices[device_id] = previous_devices[device_id]
                 continue
 
             model = item['definition'].get('model')
             if not model:
-                domoticz.error(item['friendly_name'] + ': device model not found')
+                domoticz.error(item.get('friendly_name', device_id) + ': device model not found')
+                if device_id in previous_devices:
+                    current_devices[device_id] = previous_devices[device_id]
                 continue
+
+            old_adapter = previous_devices.get(device_id)
+            if old_adapter is not None:
+                old_data = old_adapter.zigbee_device
+                old_definition = old_data.get('definition', {})
+                if (
+                    old_definition.get('model') != model
+                    or old_definition.get('exposes') != item['definition'].get('exposes')
+                ):
+                    # Rebuild widgets only if the device's feature definition changed.
+                    old_adapter.remove()
+                elif old_data.get('friendly_name') == item.get('friendly_name'):
+                    # Keep the existing adapter and its widget objects for an unchanged device.
+                    current_devices[device_id] = old_adapter
+                    continue
 
             if model in adapter_by_model:
                 adapter = adapter_by_model[model](domoticz.get_devices())
                 adapter.name = item['friendly_name']
                 adapter.zigbee_device = item
                 adapter.register()
-                self.devices[device_id] = adapter
+                current_devices[device_id] = adapter
             else:
-                self.devices[device_id] = UniversalAdapter(item)
+                current_devices[device_id] = UniversalAdapter(item)
+
+        # The bridge device list is authoritative. Remove DomoticzEx Units only
+        # for devices that disappeared from the list; keep their Unit maps for re-pair.
+        for device_id, old_adapter in previous_devices.items():
+            if device_id not in current_devices:
+                old_adapter.remove()
+
+        self.devices = current_devices
 
     def get_device_by_id(self, ieee_addr):
         return self.devices.get(ieee_addr)
