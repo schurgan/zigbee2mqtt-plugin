@@ -53,7 +53,7 @@ class Device:
 
         try:
             unit = domoticz.reserve_unit(self.parent_device_id, self.alias)
-        except RuntimeError as exc:
+        except (RuntimeError, ValueError) as exc:
             domoticz.error(
                 'Can not allocate DomoticzEx Unit for "' + legacy_device_id + '": ' + str(exc)
             )
