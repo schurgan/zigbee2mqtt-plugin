@@ -119,7 +119,7 @@ function(app, Viz, vizRenderer, leaflet) {
 
             refreshDomoticzDevices().then(function() {
                 $ctrl.pluginApiDevices = $ctrl.devices.filter(function(device) {
-                    return device.Name === 'Zigbee2MQTT API Transport' && device.Unit === 1
+                    return device.Name && device.Name.indexOf('Zigbee2MQTT API Transport') !== -1 && device.Unit === 1
                 });
 
                 if ($ctrl.pluginApiDevices.length > 0) {
