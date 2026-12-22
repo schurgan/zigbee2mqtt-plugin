@@ -208,6 +208,35 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         # Both physical Units remain accounted for, so allocation is safe.
         self.assertEqual(self.runtime.reserve_unit(parent, "power"), 4)
 
+    def test_conflicting_switch_migration_supports_arbitrary_unit_numbers(self):
+        parent = "Z2MEX_00124b001234abcd"
+        for legacy_unit, duplicate_unit in ((5, 9), (3, 7), (12, 4)):
+            with self.subTest(legacy_unit=legacy_unit, duplicate_unit=duplicate_unit):
+                fake_plugin.Devices.clear()
+                sys.modules["DomoticzEx"].config.clear()
+                legacy = FakeUnit(parent, legacy_unit, Name="History switch", TypeName="Switch")
+                duplicate = FakeUnit(parent, duplicate_unit, Name="New duplicate", TypeName="Switch")
+                fake_plugin.Devices[parent] = types.SimpleNamespace(
+                    Units={legacy_unit: legacy, duplicate_unit: duplicate}
+                )
+                self.runtime.save_unit_assignments(
+                    parent, {"state": legacy_unit, "switch": duplicate_unit}
+                )
+
+                result = self.runtime.migrate_unit_alias(parent, "state", "switch")
+
+                archive_alias = "_legacy_duplicate_switch_" + str(duplicate_unit)
+                assignments = self.runtime.get_unit_assignments(parent)
+                self.assertEqual(result, "restored_legacy")
+                self.assertEqual(assignments["switch"], legacy_unit)
+                self.assertEqual(assignments[archive_alias], duplicate_unit)
+                self.assertIs(self.runtime.get_unit(parent, legacy_unit), legacy)
+                self.assertIs(self.runtime.get_unit(parent, duplicate_unit), duplicate)
+                self.assertEqual(
+                    self.runtime.reserve_unit(parent, "power"),
+                    max(legacy_unit, duplicate_unit) + 1
+                )
+
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
         for alias in ("state", "signal", "volt", "ampere", "kwh"):
