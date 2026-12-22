@@ -12,7 +12,8 @@ class FakeUnit:
         self.nValue = 0
         self.sValue = ""
 
-    def Update(self):
+    def Update(self, **kwargs):
+        self.last_update_options = kwargs
         return None
 
     def Delete(self):
