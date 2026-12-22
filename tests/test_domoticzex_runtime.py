@@ -128,7 +128,6 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertTrue(self.runtime.delete_unit(parent, 1))
         self.assertIsNone(self.runtime.get_unit(parent, 1))
 
-        # Re-pairing the same feature reuses its stable Unit number, not a new one.
         self.assertEqual(self.runtime.reserve_unit(parent, "endpoint_state"), 1)
         recreated = self.runtime.create_unit(1, parent, "Test switch again", TypeName="Switch")
         self.assertIs(recreated, self.runtime.get_unit(parent, 1))
@@ -146,6 +145,26 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         )
         self.assertTrue(self.runtime.delete_unit(parent, 4))
         self.assertIsNone(self.runtime.get_unit(parent, 4))
+
+    def test_create_unit_refreshes_stale_parent_before_creating(self):
+        parent_id = "Z2MEX_00124b001234abcd"
+        existing = FakeUnit(parent_id, 3, Name="Existing power", TypeName="Custom")
+        refresh_calls = []
+
+        def refresh():
+            refresh_calls.append(True)
+            parent.Units[3] = existing
+
+        parent = types.SimpleNamespace(Units={}, Refresh=refresh)
+        fake_plugin.Devices[parent_id] = parent
+
+        resolved = self.runtime.create_unit(
+            3, parent_id, "Existing power", TypeName="Custom"
+        )
+
+        self.assertIs(resolved, existing)
+        self.assertEqual(len(refresh_calls), 1)
+        self.assertEqual(parent.Units[3].Name, "Existing power")
 
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
@@ -220,17 +239,14 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         unit.BatteryLevel = 80
         unit.SignalLevel = 4
 
-        # Metadata-only MQTT message must update metadata without history logging.
         device_logic.handle_message(data, Message({}, battery=80, signal=8))
         self.assertEqual(unit.SignalLevel, 8)
         self.assertEqual(unit.last_update_options["Log"], False)
         self.assertEqual(unit.update_count, 1)
 
-        # An identical metadata-only message must not trigger another Update.
         device_logic.handle_message(data, Message({}, battery=80, signal=8))
         self.assertEqual(unit.update_count, 1)
 
-        # A non-nValue/sValue field is still primary state and must be logged.
         device_logic.handle_message(data, Message(
             {"state": 1, "level": 20}, battery=80, signal=8
         ))
@@ -238,7 +254,6 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(unit.last_update_options["Log"], True)
         self.assertEqual(unit.update_count, 2)
 
-        # A changed primary measurement is logged as usual.
         device_logic.handle_message(data, Message(
             {"state": 0, "level": 20}, battery=80, signal=8
         ))
@@ -277,14 +292,12 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         unit.BatteryLevel = 80
         unit.SignalLevel = 4
 
-        # Metadata-only and repeated ON messages must not fire switch events.
         switch.handle_message(data, Message({}, battery=80, signal=8))
         switch.handle_message(data, Message({"state": "ON"}, battery=80, signal=9))
         self.assertEqual(getattr(unit, "update_count", 0), 0)
         self.assertEqual(unit.nValue, 1)
         self.assertEqual(unit.sValue, "On")
 
-        # A genuine ON -> OFF transition still updates Domoticz exactly once.
         switch.handle_message(data, Message({"state": "OFF"}, battery=80, signal=9))
         self.assertEqual(unit.update_count, 1)
         self.assertEqual(unit.nValue, 0)
@@ -343,17 +356,14 @@ class DomoticzExRuntimeTests(unittest.TestCase):
 
         adapter = PlugAdapter(fake_plugin.Devices)
 
-        # No direct power: voltage × current supplies an apparent-power estimate.
         converted = adapter.convert_message(
             ZigbeeMessage({"voltage": 230, "current": 0.5})
         )
         self.assertEqual(converted.raw["power"], 115.0)
 
-        # A later current-only report reuses the latest voltage.
         converted = adapter.convert_message(ZigbeeMessage({"current": 1.0}))
         self.assertEqual(converted.raw["power"], 230.0)
 
-        # A real power reading always takes precedence over the estimate.
         converted = adapter.convert_message(
             ZigbeeMessage({"voltage": 230, "current": 2.0, "power": 321})
         )
