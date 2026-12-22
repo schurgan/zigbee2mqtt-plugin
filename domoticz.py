@@ -145,11 +145,11 @@ def _unit_collection_entry(units, unit):
     # Some DomoticzEx builds expose Unit objects through a collection whose
     # dictionary key is not the numeric Unit. Match the object's Unit field.
     try:
-        values = units.values()
+        entries = units.items()
     except AttributeError:
-        values = ()
+        entries = ()
 
-    for key, candidate in enumerate(values):
+    for key, candidate in entries:
         if getattr(candidate, "Unit", None) == unit:
             return key, candidate
     return None, None
