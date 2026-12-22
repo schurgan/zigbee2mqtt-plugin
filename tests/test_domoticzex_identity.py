@@ -41,6 +41,8 @@ class DomoticzExIdentityTests(unittest.TestCase):
             allocate_unit("new", {"state": 1, "battery": 1})
         with self.assertRaises(ValueError):
             allocate_unit("new", {"state": 255})
+        with self.assertRaises(ValueError):
+            allocate_unit("state", {"state": 1, "battery": 1})
 
     def test_capacity_is_254_units(self):
         assignments = {"a" + str(i): i for i in range(1, 255)}
