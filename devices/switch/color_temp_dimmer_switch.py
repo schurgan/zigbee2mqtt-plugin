@@ -1,5 +1,6 @@
 import json
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 
@@ -9,7 +10,7 @@ class ColorTempDimmerSwitch(Device):
         self.value_keys = value_key
 
     def create_device(self, unit, device_id, device_name):
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, Type=241, Subtype=8, Switchtype=7).Create()
+        return domoticz.create_unit(unit, device_id, device_name, Type=241, Subtype=8, Switchtype=7)
 
     def get_message_value(self, message):
         value = {}
