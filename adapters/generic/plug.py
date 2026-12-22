@@ -59,12 +59,12 @@ class PlugAdapter(OnOffSwitchAdapter):
             domoticz.debug(
                 'Merged identical legacy state/switch assignment for ' + parent_id
             )
-        elif migration == 'preserved_active':
+        elif migration == 'restored_legacy':
             active_unit = domoticz.get_unit_for_alias(parent_id, 'switch')
             domoticz.debug(
-                'Preserved working switch Unit ' + str(active_unit)
+                'Restored legacy history-bearing switch Unit ' + str(active_unit)
                 + ' for ' + parent_id
-                + '; the legacy Unit remains archived and untouched.'
+                + '; the duplicate Unit remains archived and untouched.'
             )
         elif migration == 'conflict':
             old_unit = domoticz.get_unit_for_alias(parent_id, 'state')
