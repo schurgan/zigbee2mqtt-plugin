@@ -1,9 +1,10 @@
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 class TextSensor(Device):
     def create_device(self, unit, device_id, device_name):
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, TypeName="Text").Create()
+        return domoticz.create_unit(unit, device_id, device_name, TypeName="Text")
 
     def get_numeric_value(self, value, device):
         #Work-around, because a text sensor had no numeric value
