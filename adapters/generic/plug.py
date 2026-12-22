@@ -94,7 +94,7 @@ class PlugAdapter(OnOffSwitchAdapter):
                 domoticz.delete_unit_alias(parent_id, alias)
 
         power_unit = domoticz.get_unit_for_alias(parent_id, 'power')
-        if power_unit is not None:
+        if self.power_sensor is not None and power_unit is not None:
             old_power = domoticz.get_unit(parent_id, power_unit)
             old_type = getattr(old_power, 'TypeName', None)
             if old_power is not None and old_type != 'kWh':
