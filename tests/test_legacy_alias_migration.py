@@ -79,19 +79,22 @@ class LegacyAliasMigrationTests(unittest.TestCase):
         self.assertEqual(result, "merged")
         self.assertEqual(self.runtime.get_unit_assignments(parent), {"switch": 1})
 
-    def test_different_existing_units_are_not_deleted_or_reassigned(self):
+    def test_conflict_restores_history_bearing_legacy_unit_and_archives_duplicate(self):
         parent = "Z2MEX_00158d0000286be27"
         key = "zigbee2mqtt.domoticzex.units." + parent
         sys.modules["DomoticzEx"].config[key] = {"state": 1, "switch": 2}
 
         result = self.runtime.migrate_unit_alias(parent, "state", "switch")
 
-        self.assertEqual(result, "preserved_active")
+        self.assertEqual(result, "restored_legacy")
         self.assertEqual(
             self.runtime.get_unit_assignments(parent),
-            {"switch": 2, "_legacy_duplicate_state_1": 1}
+            {"switch": 1, "_legacy_duplicate_switch_2": 2}
         )
-        self.assertEqual(self.runtime.get_unit_for_alias(parent, "switch"), 2)
+        self.assertEqual(self.runtime.get_unit_for_alias(parent, "switch"), 1)
+        self.assertEqual(
+            self.runtime.get_unit_for_alias(parent, "_legacy_duplicate_switch_2"), 2
+        )
 
 
 if __name__ == "__main__":
