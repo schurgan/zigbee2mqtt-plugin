@@ -82,7 +82,7 @@ def save_unit_assignments(parent_id, assignments):
     snapshot = dict(assignments)
     used = set()
     for alias, unit in snapshot.items():
-        if not isinstance(alias, str) or not alias or "_" in alias:
+        if not isinstance(alias, str) or not alias:
             raise ValueError("invalid alias in Unit map: " + repr(alias))
         if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
             raise ValueError("invalid Unit in Unit map: " + repr(unit))
