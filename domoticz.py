@@ -73,18 +73,19 @@ def migrate_unit_alias(parent_id, old_alias, new_alias):
             if _configuration().get(key) != assignments: raise RuntimeError("Could not persist merged alias map for " + parent_id)
             return "merged"
 
-        # The currently configured switch alias is the working Unit. Keep it
-        # active and archive the conflicting legacy alias without deleting or
-        # renumbering either physical Domoticz Unit.
-        archived_alias = "_legacy_duplicate_" + old_alias + "_" + str(old_unit)
+        # The legacy Unit owns the existing Domoticz history. Restore that
+        # Unit as the active switch and archive the duplicate current mapping.
+        # Neither physical Unit is deleted or renumbered.
+        archived_alias = "_legacy_duplicate_" + new_alias + "_" + str(new_unit)
         suffix = 1
         while archived_alias in assignments:
             suffix += 1
-            archived_alias = "_legacy_duplicate_" + old_alias + "_" + str(old_unit) + "_" + str(suffix)
-        assignments[archived_alias] = old_unit
+            archived_alias = "_legacy_duplicate_" + new_alias + "_" + str(new_unit) + "_" + str(suffix)
+        assignments[archived_alias] = new_unit
+        assignments[new_alias] = old_unit
         del assignments[old_alias]
         save_unit_assignments(parent_id, assignments)
-        return "preserved_active"
+        return "restored_legacy"
     assignments[new_alias] = old_unit
     del assignments[old_alias]
     save_unit_assignments(parent_id, assignments)
