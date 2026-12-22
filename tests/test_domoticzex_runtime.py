@@ -418,6 +418,34 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         }
         self.assertFalse(is_generic_plug(read_only_sensor))
 
+    def test_plug_with_energy_counter_creates_kwh_meter_not_custom_sensor(self):
+        from adapters.generic.plug import PlugAdapter
+
+        adapter = PlugAdapter(fake_plugin.Devices)
+        adapter.name = "Metered plug"
+        adapter.zigbee_device = {
+            "type": "Router",
+            "ieee_address": "0x00124b001234abcd",
+            "friendly_name": "Metered plug",
+            "definition": {
+                "model": "Metered plug",
+                "exposes": [
+                    {"type": "binary", "name": "state", "access": 3},
+                    {"type": "numeric", "name": "power", "access": 1},
+                    {"type": "numeric", "name": "energy", "access": 1},
+                ]
+            }
+        }
+
+        adapter.register()
+
+        parent = self.runtime.get_parent_device_id(adapter._get_legacy_device_data())
+        power_unit = self.runtime.get_unit_for_alias(parent, "power")
+        meter = self.runtime.get_unit(parent, power_unit)
+        self.assertIsNotNone(meter)
+        self.assertEqual(meter.TypeName, "kWh")
+        self.assertEqual(meter.Options["EnergyMeterMode"], "1")
+
     def test_plug_power_prefers_direct_value_and_calculates_fallback(self):
         from adapters.generic.plug import PlugAdapter
         from zigbee_message import ZigbeeMessage
