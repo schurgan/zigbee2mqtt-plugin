@@ -86,11 +86,12 @@ class LegacyAliasMigrationTests(unittest.TestCase):
 
         result = self.runtime.migrate_unit_alias(parent, "state", "switch")
 
-        self.assertEqual(result, "conflict")
+        self.assertEqual(result, "preserved_legacy")
         self.assertEqual(
             self.runtime.get_unit_assignments(parent),
-            {"state": 1, "switch": 2}
+            {"switch": 1, "_legacy_duplicate_switch_2": 2}
         )
+        self.assertEqual(self.runtime.get_unit_for_alias(parent, "switch"), 1)
 
 
 if __name__ == "__main__":
