@@ -20,9 +20,6 @@ class BooleanSensor(Device):
 
         return domoticz.create_unit(unit, device_id, device_name, Type=244, Subtype=73, Switchtype=self.sensor_type)
 
-    def update_device(self, device, values):	
-        if values['nValue'] != device.nValue or values['sValue'] != device.sValue:	
-            super().update_device(device, values)	
 
     def get_numeric_value(self, value, device):
         return 1 if value else 0
