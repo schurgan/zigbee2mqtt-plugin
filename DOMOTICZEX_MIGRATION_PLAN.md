@@ -26,7 +26,7 @@ DomoticzEx exposes a hierarchical collection: `Devices[DeviceID].Units[Unit]`. L
 - Added `domoticzex_identity.py` for namespaced IEEE/group parent IDs, alias validation, stable Unit allocation (1–254 per parent), and parent-scoped configuration keys.
 - Added the Ex-only runtime layer in `domoticz.py`: persistent alias-to-Unit mappings, fail-closed validation of corrupt maps and unmanaged Units, child Unit create/update/delete, and post-create verification.
 - Refactored the base device class and widget creators to use parent DeviceID plus child Unit. The per-device Unit map survives plugin restarts and bridge device-list reordering.
-- Refactored adapter dispatch, device manager, group manager, and plugin callbacks to use the DomoticzEx `(DeviceID, Unit)` signatures.
+- Refactored adapter dispatch, device manager, group manager, and plugin callbacks to use the DomoticzEx `(DeviceID, Unit)` signatures. Explicit device/group removal deletes only the matching test Units and removes the adapter from active routing so late MQTT messages cannot recreate deleted widgets.
 - Moved the API transport from legacy Unit 255 to `Z2MEX_API/1`.
 - Namespaced the test plugin metadata, custom page, frontend assets, and uninstall cleanup so the test plugin does not overwrite or remove the legacy plugin page.
 - Kept a separate persistent Unit assignment for each device or group. Deleting a child widget removes only that child from DomoticzEx's in-memory Units collection; its assignment is retained so it can be recreated with the same Unit.
@@ -34,9 +34,9 @@ DomoticzEx exposes a hierarchical collection: `Devices[DeviceID].Units[Unit]`. L
 ## Automated checks
 
 - `tests/test_domoticzex_identity.py` covers ID generation, alias preservation, stable allocation, invalid/duplicate maps, capacity, and compatibility identity.
-- `tests/test_domoticzex_runtime.py` uses a fake DomoticzEx runtime to cover persistent per-parent allocation, Unit creation/update/deletion/recreation, API transport, protection against unmanaged Units, and 260 logical widgets spread across 130 parent IDs.
+- `tests/test_domoticzex_runtime.py` uses a fake DomoticzEx runtime to cover persistent per-parent allocation, Unit creation/update/deletion/recreation, API transport, protection against unmanaged Units, and 260 logical widgets spread across 130 parent IDs, and fail-closed behavior when a configuration write is not persisted.
 - `.github/workflows/domoticzex.yml` compiles the Python sources and runs unittest discovery on branch pushes and pull requests.
-- The current draft PR check passed on the latest tested branch revision: Python compilation succeeded and all 15 tests passed (GitHub Actions run `51009639710`).
+- The current draft PR check passed on the latest tested branch revision: Python compilation succeeded and all 16 tests passed (GitHub Actions run `51011263922`).
 
 ## Separate-install test procedure
 
