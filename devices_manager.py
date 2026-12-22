@@ -80,9 +80,9 @@ class DevicesManager:
                     current_devices[device_id] = old_adapter
                     continue
 
-            adapter_type = adapter_by_model.get(model)
-            if adapter_type is None and is_generic_plug(item):
-                adapter_type = PlugAdapter
+            # Apply the generic plug profile before model-specific fallbacks so
+            # newly purchased/unlisted plug models get the same restricted units.
+            adapter_type = PlugAdapter if is_generic_plug(item) else adapter_by_model.get(model)
 
             if adapter_type is not None:
                 adapter = adapter_type(domoticz.get_devices())
