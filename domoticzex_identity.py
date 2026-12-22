@@ -74,3 +74,19 @@ def legacy_device_id(ieee_address, alias):
 def stable_alias_token(alias):
     """Short diagnostic token; never use this token as the persistent identity."""
     return hashlib.sha256(normalize_alias(alias).encode("utf-8")).hexdigest()[:10]
+
+
+
+def group_parent_device_id(group_name):
+    """Return a stable parent ID for a Zigbee2MQTT group."""
+    if not isinstance(group_name, str) or not group_name.strip():
+        raise ValueError("group_name must be a non-empty string")
+    token = hashlib.sha256(group_name.strip().encode("utf-8")).hexdigest()[:20]
+    return NAMESPACE + "_GROUP_" + token
+
+
+def storage_key_for_parent(parent_id):
+    """Return the configuration key used for a DomoticzEx parent."""
+    if not isinstance(parent_id, str) or not parent_id.startswith(NAMESPACE + "_"):
+        raise ValueError("parent_id is outside the DomoticzEx namespace")
+    return "zigbee2mqtt.domoticzex.units." + parent_id
