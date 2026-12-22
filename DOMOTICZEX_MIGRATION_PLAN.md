@@ -20,15 +20,22 @@ The current implementation uses the legacy flat plugin API:
 
 DomoticzEx instead exposes a hierarchical collection: `Devices[DeviceID].Units[Unit]`. Logical widgets are created with `Domoticz.Unit(DeviceID=..., Unit=...).Create()`, and command callbacks include both DeviceID and Unit. The upstream Domoticz-Zigbee implementation demonstrates this model.
 
-## Required implementation work
+## Implementation status
 
-1. Introduce a DomoticzEx-specific device access layer. It must not silently fall back to the legacy flat API.
-2. Use a stable parent DeviceID per Zigbee endpoint/device and allocate child Units within that parent. Persist the alias-to-Unit mapping so reordering exposes cannot change a widget's identity.
-3. Convert all device classes to create/update/delete child Units and resolve them by parent DeviceID plus Unit.
-4. Update universal and vendor-specific adapters, group handling, command dispatch, device removal, and MQTT bridge API handling.
-5. Move the API transport from the legacy reserved Unit 255 to its own DomoticzEx DeviceID and Unit.
-6. Add tests for allocation, persistence, duplicate prevention, restart recovery, command routing, removal, API transport, and more than 255 logical widgets across multiple Zigbee devices.
-7. Add a separate-install test procedure and rollback instructions before declaring the branch test-ready.
+### Completed foundation
+
+- Added `domoticzex_identity.py` with namespaced parent DeviceIDs, strict IEEE/alias validation, stable alias-to-Unit allocation (1–254), and per-parent configuration keys.
+- Added `tests/test_domoticzex_identity.py` for normalized identities, invalid input, stable allocation, lowest-free allocation, duplicate/corrupt persisted mappings, capacity, and legacy ID preservation.
+- The allocation helper is runtime-independent; it does not yet read/write Domoticz configuration or create DomoticzEx units.
+
+### Remaining implementation work
+
+1. Introduce the runtime DomoticzEx device access layer and persistent Configuration read/write. It must not silently fall back to the legacy flat API.
+2. Convert all device classes to create/update/delete child Units and resolve them by parent DeviceID plus Unit.
+3. Update universal and vendor-specific adapters, group handling, command dispatch, device removal, and MQTT bridge API handling.
+4. Move the API transport from the legacy reserved Unit 255 to its own DomoticzEx DeviceID and Unit.
+5. Add integration tests for persistence across restart, command routing, removal, API transport, and more than 255 logical widgets across multiple Zigbee devices.
+6. Add a separate-install test procedure and rollback instructions before declaring the branch test-ready.
 
 ## Important compatibility and migration constraints
 
