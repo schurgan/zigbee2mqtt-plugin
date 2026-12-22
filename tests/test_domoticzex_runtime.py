@@ -166,7 +166,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(len(refresh_calls), 1)
         self.assertEqual(parent.Units[3].Name, "Existing power")
 
-    def test_conflicting_switch_migration_preserves_legacy_unit_and_archives_duplicate(self):
+    def test_conflicting_switch_migration_preserves_working_unit_and_archives_legacy(self):
         parent = "Z2MEX_00124b001234abcd"
         legacy = FakeUnit(parent, 1, Name="Older switch", TypeName="Switch")
         duplicate = FakeUnit(parent, 2, Name="New duplicate switch", TypeName="Switch")
@@ -177,15 +177,15 @@ class DomoticzExRuntimeTests(unittest.TestCase):
 
         result = self.runtime.migrate_unit_alias(parent, "state", "switch")
 
-        self.assertEqual(result, "preserved_legacy")
+        self.assertEqual(result, "preserved_active")
         assignments = self.runtime.get_unit_assignments(parent)
-        self.assertEqual(assignments["switch"], 1)
-        self.assertEqual(assignments["_legacy_duplicate_switch_2"], 2)
+        self.assertEqual(assignments["switch"], 2)
+        self.assertEqual(assignments["_legacy_duplicate_state_1"], 1)
         self.assertIs(self.runtime.get_unit(parent, 1), legacy)
         self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
 
-        # The real plug adapter must bind its switch to the history-bearing
-        # legacy Unit and keep the newer duplicate reserved and untouched.
+        # The real plug adapter must continue using the confirmed working
+        # Unit 2 and keep the legacy Unit 1 reserved and untouched.
         from adapters.generic.plug import PlugAdapter
         adapter = PlugAdapter(fake_plugin.Devices)
         adapter.name = "Test plug"
@@ -199,14 +199,14 @@ class DomoticzExRuntimeTests(unittest.TestCase):
             }
         }
         adapter.register()
-        self.assertIs(adapter.switch.get_device(), legacy)
-        self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
+        self.assertIs(adapter.switch.get_device(), duplicate)
+        self.assertIs(self.runtime.get_unit(parent, 1), legacy)
         self.assertEqual(
-            self.runtime.get_unit_for_alias(parent, "_legacy_duplicate_switch_2"),
-            2
+            self.runtime.get_unit_for_alias(parent, "_legacy_duplicate_state_1"),
+            1
         )
         # Both physical Units remain accounted for, so allocation is safe.
-        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 4)
+        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 3)
 
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
