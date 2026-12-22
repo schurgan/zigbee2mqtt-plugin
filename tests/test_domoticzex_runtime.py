@@ -134,6 +134,19 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertIs(recreated, self.runtime.get_unit(parent, 1))
         self.assertEqual(recreated.Name, "Test switch again")
 
+    def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
+        parent = "Z2MEX_00124b001234abcd"
+        for alias in ("state", "signal", "volt", "ampere", "kwh"):
+            unit = self.runtime.reserve_unit(parent, alias)
+            self.runtime.create_unit(unit, parent, alias, TypeName="Custom")
+
+        self.assertTrue(self.runtime.delete_unit_alias(parent, "volt"))
+        self.assertIsNone(self.runtime.get_unit(parent, 3))
+        self.assertIsNotNone(self.runtime.get_unit(parent, 1))
+        self.assertIsNotNone(self.runtime.get_unit(parent, 2))
+        self.assertEqual(self.runtime.get_unit_for_alias(parent, "volt"), None)
+        self.assertFalse(self.runtime.delete_unit_alias(parent, "volt"))
+
     def test_metadata_update_can_skip_history_logging(self):
         parent = "Z2MEX_00124b001234abcd"
         unit = self.runtime.create_unit(1, parent, "Test sensor", TypeName="Custom")
