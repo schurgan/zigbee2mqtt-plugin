@@ -15,6 +15,7 @@ class FakeUnit:
 
     def Update(self, **kwargs):
         self.last_update_options = kwargs
+        self.update_count = getattr(self, "update_count", 0) + 1
         return None
 
     def Delete(self):
@@ -146,6 +147,78 @@ class DomoticzExRuntimeTests(unittest.TestCase):
 
         self.runtime.update_device(unit, {"nValue": 1, "sValue": "On"}, log=True)
         self.assertEqual(unit.last_update_options["Log"], True)
+
+    def test_handle_message_separates_all_primary_fields_from_metadata(self):
+        from devices.device import Device
+
+        class TestDevice(Device):
+            def get_numeric_value(self, value, device):
+                return int(value)
+
+            def get_string_value(self, value, device):
+                return str(value)
+
+            def get_device_args(self, value, device, message):
+                return {
+                    "nValue": self.get_numeric_value(value, device),
+                    "sValue": self.get_string_value(value, device),
+                    "Level": message.raw.get("level", 0),
+                }
+
+        class Message:
+            def __init__(self, raw, battery=None, signal=None):
+                self.raw = raw
+                self.battery = battery
+                self.signal = signal
+
+            def get_battery_level(self):
+                return self.battery
+
+            def get_signal_level(self):
+                return self.signal
+
+        data = {
+            "ieee_addr": "00124b001234abcd",
+            "friendly_name": "Test device",
+        }
+        device_logic = TestDevice(fake_plugin.Devices, "state", "state")
+        parent = self.runtime.get_parent_device_id(data)
+        unit_number = self.runtime.reserve_unit(parent, "state")
+        unit = self.runtime.create_unit(
+            unit_number, parent, "Test device", TypeName="Custom"
+        )
+        device_logic._set_device_context(data)
+        unit.nValue = 1
+        unit.sValue = "1"
+        unit.Level = 10
+        unit.BatteryLevel = 80
+        unit.SignalLevel = 4
+
+        # Metadata-only MQTT message must update metadata without history logging.
+        device_logic.handle_message(data, Message({}, battery=80, signal=8))
+        self.assertEqual(unit.SignalLevel, 8)
+        self.assertEqual(unit.last_update_options["Log"], False)
+        self.assertEqual(unit.update_count, 1)
+
+        # An identical metadata-only message must not trigger another Update.
+        device_logic.handle_message(data, Message({}, battery=80, signal=8))
+        self.assertEqual(unit.update_count, 1)
+
+        # A non-nValue/sValue field is still primary state and must be logged.
+        device_logic.handle_message(data, Message(
+            {"state": 1, "level": 20}, battery=80, signal=8
+        ))
+        self.assertEqual(unit.Level, 20)
+        self.assertEqual(unit.last_update_options["Log"], True)
+        self.assertEqual(unit.update_count, 2)
+
+        # A changed primary measurement is logged as usual.
+        device_logic.handle_message(data, Message(
+            {"state": 0, "level": 20}, battery=80, signal=8
+        ))
+        self.assertEqual(unit.nValue, 0)
+        self.assertEqual(unit.last_update_options["Log"], True)
+        self.assertEqual(unit.update_count, 3)
 
     def test_refuses_unmapped_existing_units(self):
         parent = "Z2MEX_00124b001234abcd"
