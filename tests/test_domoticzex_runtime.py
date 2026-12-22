@@ -446,6 +446,39 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(meter.TypeName, "kWh")
         self.assertEqual(meter.Options["EnergyMeterMode"], "1")
 
+    def test_replacing_custom_power_sensor_preserves_old_unit_and_history(self):
+        from adapters.generic.plug import PlugAdapter
+
+        parent = "Z2MEX_00124b001234abcd"
+        old_power = FakeUnit(parent, 5, Name="Metered plug (Power)", TypeName="Custom")
+        fake_plugin.Devices[parent] = types.SimpleNamespace(Units={5: old_power})
+        self.runtime.save_unit_assignments(parent, {"power": 5})
+
+        adapter = PlugAdapter(fake_plugin.Devices)
+        adapter.name = "Metered plug"
+        adapter.zigbee_device = {
+            "type": "Router",
+            "ieee_address": "0x00124b001234abcd",
+            "friendly_name": "Metered plug",
+            "definition": {
+                "model": "Metered plug",
+                "exposes": [
+                    {"type": "binary", "name": "state", "access": 3},
+                    {"type": "numeric", "name": "power", "access": 1},
+                    {"type": "numeric", "name": "energy", "access": 1},
+                ]
+            }
+        }
+
+        adapter.register()
+
+        archive_alias = "_legacy_duplicate_power_5"
+        self.assertEqual(self.runtime.get_unit_for_alias(parent, archive_alias), 5)
+        self.assertIs(self.runtime.get_unit(parent, 5), old_power)
+        new_power_unit = self.runtime.get_unit_for_alias(parent, "power")
+        self.assertNotEqual(new_power_unit, 5)
+        self.assertEqual(self.runtime.get_unit(parent, new_power_unit).TypeName, "kWh")
+
     def test_plug_power_prefers_direct_value_and_calculates_fallback(self):
         from adapters.generic.plug import PlugAdapter
         from zigbee_message import ZigbeeMessage
