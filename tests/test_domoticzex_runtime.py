@@ -166,6 +166,26 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(len(refresh_calls), 1)
         self.assertEqual(parent.Units[3].Name, "Existing power")
 
+    def test_conflicting_switch_migration_preserves_legacy_unit_and_archives_duplicate(self):
+        parent = "Z2MEX_00124b001234abcd"
+        legacy = FakeUnit(parent, 1, Name="Older switch", TypeName="Switch")
+        duplicate = FakeUnit(parent, 2, Name="New duplicate switch", TypeName="Switch")
+        fake_plugin.Devices[parent] = types.SimpleNamespace(
+            Units={1: legacy, 2: duplicate}
+        )
+        self.runtime.save_unit_assignments(parent, {"state": 1, "switch": 2})
+
+        result = self.runtime.migrate_unit_alias(parent, "state", "switch")
+
+        self.assertEqual(result, "preserved_legacy")
+        assignments = self.runtime.get_unit_assignments(parent)
+        self.assertEqual(assignments["switch"], 1)
+        self.assertEqual(assignments["_legacy_duplicate_switch_2"], 2)
+        self.assertIs(self.runtime.get_unit(parent, 1), legacy)
+        self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
+        # Both physical Units remain accounted for, so allocation is safe.
+        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 3)
+
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
         for alias in ("state", "signal", "volt", "ampere", "kwh"):
