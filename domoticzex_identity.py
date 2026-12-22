@@ -27,10 +27,8 @@ def normalize_alias(alias):
     """Normalize an existing logical-device alias without changing its meaning."""
     if not isinstance(alias, str) or not alias:
         raise ValueError("alias must be a non-empty string")
-    # Keep the original alias as the persistent key; only reject separators
-    # that would make legacy DeviceID parsing ambiguous.
-    if "_" in alias:
-        raise ValueError("alias must not contain underscore")
+    # Alias is a logical feature key, not part of the parent identity.
+    # Preserve it verbatim; underscores are valid and unambiguous in the map.
     return alias
 
 
