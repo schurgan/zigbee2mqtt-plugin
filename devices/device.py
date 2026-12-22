@@ -77,8 +77,8 @@ class Device:
     def disable_value_check_on_update(self):
         self.check_values_on_update = False
 
-    def update_device(self, device, values):
-        domoticz.update_device(device, values)
+    def update_device(self, device, values, log=True):
+        domoticz.update_device(device, values, log=log)
 
     def register(self, device_data):
         self._set_device_context(device_data)
@@ -134,16 +134,21 @@ class Device:
         }
         device_values.update(self.get_device_args(value, device, message))
 
-        # Avoid writing duplicate values to Domoticz (and its history tables).
-        # BatteryLevel and SignalLevel are included in this comparison so that
-        # changes in battery or link quality are still propagated independently
-        # of the sensor's primary value.
-        changed = any(
-            getattr(device, key, None) != new_value
-            for key, new_value in device_values.items()
+        # Separate the primary measurement/state from metadata. A change to
+        # BatteryLevel or SignalLevel must reach Domoticz, but must not create
+        # another history entry for an unchanged primary value.
+        primary_changed = any(
+            getattr(device, key, None) != device_values[key]
+            for key in ('nValue', 'sValue')
+            if key in device_values
         )
-        if changed:
-            self.update_device(device, device_values)
+        metadata_changed = any(
+            getattr(device, key, None) != device_values[key]
+            for key in ('BatteryLevel', 'SignalLevel')
+            if key in device_values
+        )
+        if primary_changed or metadata_changed:
+            self.update_device(device, device_values, log=primary_changed)
 
     def handle_command(self, device_data, command, level, color):
         self._set_device_context(device_data)
