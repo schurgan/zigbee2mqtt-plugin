@@ -183,8 +183,30 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(assignments["_legacy_duplicate_switch_2"], 2)
         self.assertIs(self.runtime.get_unit(parent, 1), legacy)
         self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
+
+        # The real plug adapter must bind its switch to the history-bearing
+        # legacy Unit and keep the newer duplicate reserved and untouched.
+        from adapters.generic.plug import PlugAdapter
+        adapter = PlugAdapter(fake_plugin.Devices)
+        adapter.name = "Test plug"
+        adapter.zigbee_device = {
+            "type": "Router",
+            "ieee_address": "0x00124b001234abcd",
+            "friendly_name": "Test plug",
+            "definition": {
+                "model": "Test plug",
+                "exposes": [{"type": "binary", "name": "state", "access": 3}]
+            }
+        }
+        adapter.register()
+        self.assertIs(adapter.switch.get_device(), legacy)
+        self.assertIs(self.runtime.get_unit(parent, 2), duplicate)
+        self.assertEqual(
+            self.runtime.get_unit_for_alias(parent, "_legacy_duplicate_switch_2"),
+            2
+        )
         # Both physical Units remain accounted for, so allocation is safe.
-        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 3)
+        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 4)
 
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
