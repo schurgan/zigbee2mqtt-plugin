@@ -124,31 +124,42 @@ class Device:
             # Create only; the update is retried on the next MQTT state message.
             return self._create_device(device_data)
 
-        if value is None:
-            domoticz.debug('Received heartbeat message from device "' + device.Name + '"')
-            return None
-
+        # Battery and link quality are independent of the primary measurement.
+        # Some MQTT payloads contain only metadata; do not discard those updates.
         battery_level = message.get_battery_level()
         signal_level = message.get_signal_level()
-        device_values = {
-            'BatteryLevel': device.BatteryLevel if battery_level is None else battery_level,
-            'SignalLevel': device.SignalLevel if signal_level is None else signal_level,
-        }
-        device_values.update(self.get_device_args(value, device, message))
+        device_values = {}
+        if battery_level is not None:
+            device_values['BatteryLevel'] = battery_level
+        if signal_level is not None:
+            device_values['SignalLevel'] = signal_level
 
-        # Separate the primary measurement/state from metadata. A change to
-        # BatteryLevel or SignalLevel must reach Domoticz, but must not create
-        # another history entry for an unchanged primary value.
+        if value is not None:
+            device_values.update(self.get_device_args(value, device, message))
+        elif not device_values:
+            domoticz.debug('Received unchanged heartbeat message from device "' + device.Name + '"')
+            return None
+
+        # Every field except battery/link quality is part of the primary
+        # device state (including Level, Color, Options, energy, power, etc.).
+        metadata_keys = ('BatteryLevel', 'SignalLevel')
+        primary_values = {
+            key: current for key, current in device_values.items()
+            if key not in metadata_keys
+        }
+        metadata_values = {
+            key: current for key, current in device_values.items()
+            if key in metadata_keys
+        }
         primary_changed = any(
-            getattr(device, key, None) != device_values[key]
-            for key in ('nValue', 'sValue')
-            if key in device_values
+            getattr(device, key, None) != current
+            for key, current in primary_values.items()
         )
         metadata_changed = any(
-            getattr(device, key, None) != device_values[key]
-            for key in ('BatteryLevel', 'SignalLevel')
-            if key in device_values
+            getattr(device, key, None) != current
+            for key, current in metadata_values.items()
         )
+
         if primary_changed or metadata_changed:
             self.update_device(device, device_values, log=primary_changed)
 
