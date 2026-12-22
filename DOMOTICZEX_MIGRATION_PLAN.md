@@ -34,9 +34,9 @@ DomoticzEx exposes a hierarchical collection: `Devices[DeviceID].Units[Unit]`. L
 ## Automated checks
 
 - `tests/test_domoticzex_identity.py` covers ID generation, alias preservation, stable allocation, invalid/duplicate maps, capacity, and compatibility identity.
-- `tests/test_domoticzex_runtime.py` uses a fake DomoticzEx runtime to cover persistent per-parent allocation, Unit creation/update/deletion/recreation, and protection against unmanaged Units.
+- `tests/test_domoticzex_runtime.py` uses a fake DomoticzEx runtime to cover persistent per-parent allocation, Unit creation/update/deletion/recreation, API transport, protection against unmanaged Units, and 260 logical widgets spread across 130 parent IDs.
 - `.github/workflows/domoticzex.yml` compiles the Python sources and runs unittest discovery on branch pushes and pull requests.
-- A previous workflow run completed successfully, but it predates the latest integration changes. The current head must pass CI again before the branch is called test-ready.
+- The current draft PR check passed on the latest tested branch revision: Python compilation succeeded and all 15 tests passed (GitHub Actions run `51009639710`).
 
 ## Separate-install test procedure
 
