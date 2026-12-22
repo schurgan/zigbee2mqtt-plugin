@@ -44,11 +44,13 @@ class FakeDomoticzEx(types.ModuleType):
     def __init__(self):
         super().__init__("DomoticzEx")
         self.config = {}
+        self.fail_configuration_writes = False
 
     def Configuration(self, value=None):
         if value is None:
             return dict(self.config)
-        self.config = dict(value)
+        if not self.fail_configuration_writes:
+            self.config = dict(value)
         return dict(self.config)
 
     def Unit(self, **kwargs):
@@ -102,6 +104,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
     def setUp(self):
         fake_plugin.Devices.clear()
         sys.modules["DomoticzEx"].config.clear()
+        sys.modules["DomoticzEx"].fail_configuration_writes = False
 
     def test_persistent_assignment_and_unit_lifecycle(self):
         parent = "Z2MEX_00124b001234abcd"
@@ -180,6 +183,16 @@ class DomoticzExRuntimeTests(unittest.TestCase):
             self.runtime.get_unit_for_alias("Z2MEX_" + format(129, "016x"), "battery"),
             2
         )
+
+    def test_unit_is_not_allocated_when_configuration_write_fails(self):
+        domoticz_ex = sys.modules["DomoticzEx"]
+        domoticz_ex.fail_configuration_writes = True
+
+        with self.assertRaises(RuntimeError):
+            self.runtime.reserve_unit("Z2MEX_00124b001234abcd", "state")
+
+        self.assertEqual(domoticz_ex.config, {})
+        self.assertEqual(fake_plugin.Devices, {})
 
 
 if __name__ == "__main__":
