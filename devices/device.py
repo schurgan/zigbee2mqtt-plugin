@@ -1,52 +1,74 @@
 import domoticz
 import blacklist
-import json
 
-class Device():
+
+class Device:
     MAX_ALIAS_LENGTH = 6
 
-    def __init__(self, devices, alias, value_key, device_name_suffix = ''):
-        # TODO: Remove devices param
+    def __init__(self, devices, alias, value_key, device_name_suffix=''):
+        # The old constructor argument is retained to avoid changing every
+        # adapter constructor; DomoticzEx access is always resolved by parent ID.
         self.devices = devices
         self.alias = alias
         self.value_key = value_key
         self.device_name_suffix = device_name_suffix
         self.check_values_on_update = True
+        self.parent_device_id = None
+        self.device_data = None
 
         if len(self.alias) > self.MAX_ALIAS_LENGTH:
             raise ValueError('Alias "' + self.alias + '" is too long to generate valid DeviceID')
 
-    def get_device(self, address, alias):
-        device_id = address + '_' + alias
-        devices = domoticz.get_devices()
+    def _set_device_context(self, device_data):
+        self.device_data = device_data
+        self.parent_device_id = domoticz.get_parent_device_id(device_data)
 
-        for unit, device in devices.items():
-            if device.DeviceID == device_id:
-                return device
+    def get_device(self, address=None, alias=None):
+        """Resolve this logical widget through Devices[parent].Units[unit]."""
+        if alias is not None and alias != self.alias:
+            return None
+        if self.parent_device_id is None:
+            if self.device_data is None:
+                return None
+            self._set_device_context(self.device_data)
+
+        unit = domoticz.get_unit_for_alias(self.parent_device_id, self.alias)
+        if unit is None:
+            return None
+        return domoticz.get_unit(self.parent_device_id, unit)
 
     def _create_device(self, device_data):
+        self._set_device_context(device_data)
         device_address = device_data['ieee_addr']
+        legacy_device_id = device_address + '_' + self.alias
 
         domoticz.debug(
-            'Creating domoticz device to handle "' + self.value_key +
-            '" key for device with ieeeAddr ' + device_address
+            'Creating DomoticzEx Unit to handle "' + self.value_key +
+            '" key for device with address ' + device_address
         )
 
-        device_id = device_address + '_' + self.alias
-        device_name = device_data['friendly_name'] + self.device_name_suffix
-        unit = domoticz.get_first_available_unit()
-
-        if blacklist.has(device_id):
+        if blacklist.has(legacy_device_id):
             domoticz.debug('Device is in blacklist, skipped.')
             return None
 
-        if unit == None:
-            domoticz.error('Can not create new Domoticz device: maximum of 255 devices is reached.')
+        try:
+            unit = domoticz.reserve_unit(self.parent_device_id, self.alias)
+        except RuntimeError as exc:
+            domoticz.error(
+                'Can not allocate DomoticzEx Unit for "' + legacy_device_id + '": ' + str(exc)
+            )
             return None
 
-        return self.create_device(unit, device_id, device_name)
+        device_name = device_data['friendly_name'] + self.device_name_suffix
+        try:
+            return self.create_device(unit, self.parent_device_id, device_name)
+        except Exception as exc:
+            domoticz.error(
+                'Unable to create DomoticzEx Unit for "' + device_name + '": ' + repr(exc)
+            )
+            return None
 
-    def create_device(self, unit, device_id, device_name):
+    def create_device(self, unit, parent_device_id, device_name):
         domoticz.error(
             'Unable to create device to handle "' + self.value_key +
             '" value for device "' + device_name + '"'
@@ -56,28 +78,24 @@ class Device():
         self.check_values_on_update = False
 
     def update_device(self, device, values):
-        device.Update(**values)
+        domoticz.update_device(device, values)
 
-    # Register device in Domoticz
     def register(self, device_data):
-        device_address = device_data['ieee_addr']
-        device = self.get_device(device_address, self.alias)
-
-        if (device == None):
+        self._set_device_context(device_data)
+        device = self.get_device()
+        if device is None:
             self._create_device(device_data)
 
-    # Removes device from Domoticz
-    def remove(self, ieee_addr):
-        device = self.get_device(ieee_addr, self.alias)
-
-        if (device != None):
-            device.Delete()
+    def remove(self, device_data=None):
+        if isinstance(device_data, dict):
+            self._set_device_context(device_data)
+        device = self.get_device()
+        if device is not None:
+            unit = domoticz.get_unit_for_alias(self.parent_device_id, self.alias)
+            domoticz.delete_unit(self.parent_device_id, unit)
 
     def get_message_value(self, message):
-        if (self.value_key in message.raw):
-            return message.raw[self.value_key]
-        else:
-            return None
+        return message.raw.get(self.value_key)
 
     def get_numeric_value(self, value, device):
         domoticz.error(
@@ -98,30 +116,33 @@ class Device():
         }
 
     def handle_message(self, device_data, message):
-        device_address = device_data['ieee_addr']
-        device = self.get_device(device_address, self.alias)
+        self._set_device_context(device_data)
+        device = self.get_device()
         value = self.get_message_value(message)
 
-        if (device == None):
-            # Due to internal domoticz bug, app crashes if we try to use device just after we create it
-            # so just create and exit for now
-            # device = self._create_device(device_data, message)
+        if device is None:
+            # Create only; the update is retried on the next MQTT state message.
             return self._create_device(device_data)
 
-        if (value == None):
-            # There is no way to properly handle heartbeat messages as nValue and sValue are mandatory for device update
+        if value is None:
             domoticz.debug('Received heartbeat message from device "' + device.Name + '"')
             return None
 
-        device_values = dict({
+        device_values = {
             'BatteryLevel': message.get_battery_level() or device.BatteryLevel,
             'SignalLevel': message.get_signal_level() or device.SignalLevel,
-        }, **self.get_device_args(value, device, message))
-        
+        }
+        device_values.update(self.get_device_args(value, device, message))
         self.update_device(device, device_values)
 
     def handle_command(self, device_data, command, level, color):
-        device_address = device_data['ieee_addr']
-        device = self.get_device(device_address, self.alias)
+        self._set_device_context(device_data)
+        device = self.get_device()
+        if device is None:
+            domoticz.error(
+                'Command "' + command + '" received for missing DomoticzEx Unit '
+                + str(self.parent_device_id) + '/' + self.alias
+            )
+            return None
 
         domoticz.debug('Command "' + command + '" from device "' + device.Name + '"')
