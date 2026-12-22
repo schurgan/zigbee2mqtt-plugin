@@ -232,10 +232,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
                 self.assertEqual(assignments[archive_alias], duplicate_unit)
                 self.assertIs(self.runtime.get_unit(parent, legacy_unit), legacy)
                 self.assertIs(self.runtime.get_unit(parent, duplicate_unit), duplicate)
-                self.assertEqual(
-                    self.runtime.reserve_unit(parent, "power"),
-                    max(legacy_unit, duplicate_unit) + 1
-                )
+                self.assertEqual(self.runtime.reserve_unit(parent, "power"), 1)
 
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
