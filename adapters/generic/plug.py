@@ -32,7 +32,6 @@ class PlugAdapter(OnOffSwitchAdapter):
         features = list(_iter_features(definition.get('exposes', [])))
         names = {feature.get('name') for feature in features}
 
-        # Keep a power child only when the device can report or derive power.
         has_power = bool(names.intersection({'power', 'voltage', 'current'}))
         if has_power:
             self.power_sensor = PowerSensor(
@@ -48,8 +47,29 @@ class PlugAdapter(OnOffSwitchAdapter):
 
         parent_id = domoticz.get_parent_device_id(device_data)
 
-        # Remove every obsolete plugin-owned child, not just known legacy aliases.
-        # This also removes the old truncated "power" selector for power_outage_memory.
+        # Older plugin versions used "state" for the switch alias. Move that
+        # assignment to the current "switch" alias, retaining the exact Unit
+        # number and therefore its Domoticz identity/history/links.
+        migration = domoticz.migrate_unit_alias(parent_id, 'state', 'switch')
+        if migration == 'migrated':
+            domoticz.debug(
+                'Migrated legacy state Unit to switch for ' + parent_id
+            )
+        elif migration == 'merged':
+            domoticz.debug(
+                'Merged identical legacy state/switch assignment for ' + parent_id
+            )
+        elif migration == 'conflict':
+            old_unit = domoticz.get_unit_for_alias(parent_id, 'state')
+            new_unit = domoticz.get_unit_for_alias(parent_id, 'switch')
+            domoticz.error(
+                'Conflicting legacy state and switch Units for ' + parent_id
+                + ' (state=' + str(old_unit) + ', switch=' + str(new_unit)
+                + '). Both Units were retained; no automatic deletion performed.'
+            )
+
+        # Remove obsolete plugin-owned children, but retain state on conflict
+        # so a potentially history-bearing Unit is never deleted automatically.
         for alias in list(domoticz.get_unit_assignments(parent_id)):
             if alias not in self.ALLOWED_ALIASES:
                 domoticz.delete_unit_alias(parent_id, alias)
@@ -73,7 +93,6 @@ class PlugAdapter(OnOffSwitchAdapter):
         message = super().convert_message(message)
         raw = message.raw
 
-        # Normalize device-specific expose properties to the common Zigbee2MQTT names.
         for name, prop in self._power_properties.items():
             if name not in raw and prop in raw:
                 raw[name] = raw[prop]
