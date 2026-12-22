@@ -52,7 +52,7 @@ class SelectorSwitch(Device):
 
         Domoticz.Debug('Command "' + command + ' (' + str(level) + ')" from device "' + device.Name + '"')
 
-        device.Update(
-            nValue=1 if level > 0 else 0,
-            sValue=str(level)
-        )
+        domoticz.update_device(device, {
+            'nValue': 1 if level > 0 else 0,
+            'sValue': str(level)
+        })
