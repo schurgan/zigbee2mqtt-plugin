@@ -19,7 +19,7 @@ class PushOnButton(Device):
 
         Domoticz.Debug('Command "' + command + '" from device "' + device.Name + '"')
 
-        device.Update(
-            nValue=self.get_numeric_value(command, device),
-            sValue=self.get_string_value(command, device)
-        )
+        self.update_device(device, {
+            'nValue': self.get_numeric_value(command, device),
+            'sValue': self.get_string_value(command, device)
+        })
