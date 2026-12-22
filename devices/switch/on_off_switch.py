@@ -26,6 +26,17 @@ class OnOffSwitch(Device):
         n_value = self.get_numeric_value(value, device)
         return 'On' if n_value == 1 else 'Off'
 
+    def update_device(self, device, values, log=True):
+        # A switch notification must represent a real state transition.
+        # Battery/link-quality changes alone must not emit a Domoticz Update,
+        # because event-based notifications may react to every Update call.
+        state_changed = (
+            values.get('nValue', device.nValue) != device.nValue
+            or values.get('sValue', device.sValue) != device.sValue
+        )
+        if state_changed:
+            super().update_device(device, values, log=True)
+
     def handle_command(self, device_data, command, level, color):
         device = self.get_device(device_data['ieee_addr'], self.alias)
         if device is None:
