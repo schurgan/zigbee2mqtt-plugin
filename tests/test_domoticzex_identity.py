@@ -61,9 +61,10 @@ class DomoticzExIdentityTests(unittest.TestCase):
             "zigbee2mqtt.domoticzex.units.Z2MEX_00124b001234abcd",
         )
 
-    def test_ambiguous_alias_is_rejected(self):
-        with self.assertRaises(ValueError):
-            allocate_unit("endpoint_state", {})
+    def test_alias_with_underscore_is_preserved(self):
+        assignments = {}
+        self.assertEqual(allocate_unit("endpoint_state", assignments), 1)
+        self.assertEqual(assignments, {"endpoint_state": 1})
 
 
 if __name__ == "__main__":
