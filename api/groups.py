@@ -28,6 +28,7 @@ class RemoveGroup(APICommand):
 
     def handle_mqtt_message(self, topic, message):
         if topic == 'bridge/log' and message['type'] == 'group_removed' and message['message'] == self.group_name:
+            self.execute_command('remove_group', self.group_name)
             self.send_response(message)
 
 
