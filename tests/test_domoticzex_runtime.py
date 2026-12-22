@@ -220,6 +220,51 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(unit.last_update_options["Log"], True)
         self.assertEqual(unit.update_count, 3)
 
+    def test_switch_ignores_metadata_and_unchanged_state_updates(self):
+        from devices.switch.on_off_switch import OnOffSwitch
+
+        class Message:
+            def __init__(self, raw, battery=None, signal=None):
+                self.raw = raw
+                self.battery = battery
+                self.signal = signal
+
+            def get_battery_level(self):
+                return self.battery
+
+            def get_signal_level(self):
+                return self.signal
+
+        data = {
+            "ieee_addr": "0x00124b001234abcd",
+            "friendly_name": "Test socket",
+        }
+        switch = OnOffSwitch(fake_plugin.Devices, "state", "state")
+        parent = self.runtime.get_parent_device_id(data)
+        unit_number = self.runtime.reserve_unit(parent, "state")
+        unit = self.runtime.create_unit(
+            unit_number, parent, "Test socket", TypeName="Switch"
+        )
+        switch._set_device_context(data)
+        unit.nValue = 1
+        unit.sValue = "On"
+        unit.BatteryLevel = 80
+        unit.SignalLevel = 4
+
+        # Metadata-only and repeated ON messages must not fire switch events.
+        switch.handle_message(data, Message({}, battery=80, signal=8))
+        switch.handle_message(data, Message({"state": "ON"}, battery=80, signal=9))
+        self.assertEqual(unit.update_count, 0)
+        self.assertEqual(unit.nValue, 1)
+        self.assertEqual(unit.sValue, "On")
+
+        # A genuine ON -> OFF transition still updates Domoticz exactly once.
+        switch.handle_message(data, Message({"state": "OFF"}, battery=80, signal=9))
+        self.assertEqual(unit.update_count, 1)
+        self.assertEqual(unit.nValue, 0)
+        self.assertEqual(unit.sValue, "Off")
+        self.assertTrue(unit.last_update_options["Log"])
+
     def test_refuses_unmapped_existing_units(self):
         parent = "Z2MEX_00124b001234abcd"
         self.runtime.create_unit(7, parent, "Foreign unit", TypeName="Text")
