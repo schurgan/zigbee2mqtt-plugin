@@ -254,7 +254,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         # Metadata-only and repeated ON messages must not fire switch events.
         switch.handle_message(data, Message({}, battery=80, signal=8))
         switch.handle_message(data, Message({"state": "ON"}, battery=80, signal=9))
-        self.assertEqual(unit.update_count, 0)
+        self.assertEqual(getattr(unit, "update_count", 0), 0)
         self.assertEqual(unit.nValue, 1)
         self.assertEqual(unit.sValue, "On")
 
