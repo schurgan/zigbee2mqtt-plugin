@@ -2,6 +2,7 @@ import unittest
 
 from domoticzex_identity import (
     allocate_unit,
+    group_parent_device_id,
     legacy_device_id,
     parent_device_id,
     storage_key,
@@ -65,6 +66,15 @@ class DomoticzExIdentityTests(unittest.TestCase):
         assignments = {}
         self.assertEqual(allocate_unit("endpoint_state", assignments), 1)
         self.assertEqual(assignments, {"endpoint_state": 1})
+
+    def test_group_parent_ids_are_stable_and_collision_resistant(self):
+        first = group_parent_device_id("long_group_name_living")
+        same = group_parent_device_id("long_group_name_living")
+        second = group_parent_device_id("long_group_name_kitchen")
+
+        self.assertEqual(first, same)
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.startswith("Z2MEX_GROUP_"))
 
 
 if __name__ == "__main__":
