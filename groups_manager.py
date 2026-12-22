@@ -16,7 +16,7 @@ class GroupsManager:
 
         for item in groups:
             group_name = item['friendly_name']
-            group_id = self._get_group_address_by_name(group_name)
+            group_id = group_name
             device_data = {
                 'type': 'Group',
                 'definition': {'model': 'Group'},
@@ -60,7 +60,7 @@ class GroupsManager:
         return None
 
     def get_group_by_name(self, friendly_name):
-        return self._get_group_by_id(self._get_group_address_by_name(friendly_name))
+        return self._get_group_by_id(friendly_name)
 
     def handle_mqtt_message(self, group_name, message):
         adapter = self.get_group_by_name(group_name)
@@ -76,5 +76,5 @@ class GroupsManager:
         return adapter.handle_domoticz_command(parent_id, unit, command, level, color)
 
     def _get_group_address_by_name(self, friendly_name):
-        # Retained only as the in-memory lookup key; DomoticzEx uses a hashed parent ID.
-        return friendly_name[0:12]
+        # Keep the complete name as the in-memory key; parent IDs are hashed separately.
+        return friendly_name
