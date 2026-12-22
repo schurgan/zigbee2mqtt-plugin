@@ -94,6 +94,13 @@ def save_unit_assignments(parent_id, assignments):
     config[key] = snapshot
     Domoticz.Configuration(config)
 
+    # Do not let a Unit be created with an assignment that Domoticz failed to persist.
+    persisted = _configuration().get(key)
+    if persisted != snapshot:
+        raise RuntimeError(
+            "DomoticzEx did not persist the Unit assignment map for " + parent_id
+        )
+
 
 def reserve_unit(parent_id, alias):
     """Return a stable Unit for alias, persisting new assignments before creation."""
