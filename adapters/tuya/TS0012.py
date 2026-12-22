@@ -1,4 +1,4 @@
-import Domoticz
+import DomoticzEx as Domoticz
 import json
 from adapters.base_adapter import Adapter
 from devices.switch.on_off_switch import OnOffSwitch
