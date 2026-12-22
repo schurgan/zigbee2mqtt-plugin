@@ -14,7 +14,7 @@ def _iter_features(exposes):
 class PlugAdapter(OnOffSwitchAdapter):
     """Model-independent smart-plug adapter: state, optional power, and link quality only."""
 
-    ALLOWED_ALIASES = {'state', 'signal', 'power'}
+    ALLOWED_ALIASES = {'switch', 'state', 'signal', 'power'}
 
     def __init__(self, devices):
         super().__init__(devices)
