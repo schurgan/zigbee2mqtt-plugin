@@ -72,7 +72,20 @@ def migrate_unit_alias(parent_id, old_alias, new_alias):
             Domoticz.Configuration(config)
             if _configuration().get(key) != assignments: raise RuntimeError("Could not persist merged alias map for " + parent_id)
             return "merged"
-        return "conflict"
+
+        # The legacy alias is the pre-migration identity. Keep its Unit as the
+        # active identity and archive the newly allocated alias instead of
+        # switching the adapter to a history-less duplicate.
+        archived_alias = "_legacy_duplicate_" + new_alias + "_" + str(new_unit)
+        suffix = 1
+        while archived_alias in assignments:
+            suffix += 1
+            archived_alias = "_legacy_duplicate_" + new_alias + "_" + str(new_unit) + "_" + str(suffix)
+        assignments[archived_alias] = new_unit
+        assignments[new_alias] = old_unit
+        del assignments[old_alias]
+        save_unit_assignments(parent_id, assignments)
+        return "preserved_legacy"
     assignments[new_alias] = old_unit
     del assignments[old_alias]
     save_unit_assignments(parent_id, assignments)
