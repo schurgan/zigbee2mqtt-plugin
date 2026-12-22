@@ -60,7 +60,6 @@ def get_unit_assignments(parent_id):
     if not isinstance(value, dict):
         raise RuntimeError("Stored DomoticzEx Unit map is not a dictionary: " + parent_id)
 
-    # Validate the entire map before any caller can use or extend it.
     validated = {}
     used = set()
     for alias, unit in value.items():
@@ -78,7 +77,6 @@ def get_unit_assignments(parent_id):
 def save_unit_assignments(parent_id, assignments):
     """Persist a validated alias-to-Unit map through DomoticzEx Configuration."""
     key = storage_key_for_parent(parent_id)
-    # Revalidate via allocator without modifying the caller's mapping.
     snapshot = dict(assignments)
     used = set()
     for alias, unit in snapshot.items():
@@ -93,8 +91,6 @@ def save_unit_assignments(parent_id, assignments):
     config = _configuration()
     config[key] = snapshot
     Domoticz.Configuration(config)
-
-    # Do not let a Unit be created with an assignment that Domoticz failed to persist.
     persisted = _configuration().get(key)
     if persisted != snapshot:
         raise RuntimeError(
@@ -105,9 +101,6 @@ def save_unit_assignments(parent_id, assignments):
 def reserve_unit(parent_id, alias):
     """Return a stable Unit for alias, persisting new assignments before creation."""
     assignments = get_unit_assignments(parent_id)
-
-    # Refuse to allocate around units whose identities are not in our persistent
-    # map. This prevents accidental takeover of manually-created or foreign Units.
     existing_parent = get_devices()
     if existing_parent is not None and parent_id in existing_parent:
         parent_units = getattr(existing_parent[parent_id], "Units", {})
@@ -142,15 +135,14 @@ def _unit_collection_entry(units, unit):
         except (TypeError, KeyError):
             pass
 
-    # Some DomoticzEx builds expose Unit objects through a collection whose
-    # dictionary key is not the numeric Unit. Match the object's Unit field.
     try:
         entries = units.items()
     except AttributeError:
         entries = ()
 
     for key, candidate in entries:
-        if getattr(candidate, "Unit", None) == unit:
+        candidate_unit = getattr(candidate, "Unit", None)
+        if candidate_unit == unit or str(candidate_unit) == str(unit):
             return key, candidate
     return None, None
 
@@ -169,8 +161,24 @@ def get_existing_unit(parent_id, unit):
     return get_unit(parent_id, unit)
 
 
+def _refresh_parent(parent_id):
+    """Refresh a cached DomoticzEx parent and its Units from the database."""
+    devices = get_devices()
+    if devices is None or parent_id not in devices:
+        return False
+
+    parent = devices[parent_id]
+    refresh = getattr(parent, "Refresh", None)
+    if not callable(refresh):
+        debug("DomoticzEx parent " + parent_id + " has no Refresh() method")
+        return False
+
+    refresh()
+    return True
+
+
 def create_unit(unit, parent_id, name, **device_options):
-    """Create one DomoticzEx child Unit and verify that Domoticz accepted it."""
+    """Create one DomoticzEx child Unit, refreshing stale cached Units first."""
     if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
         raise ValueError("DomoticzEx Unit must be an integer in the range 1..254")
     if not isinstance(parent_id, str) or not parent_id.startswith("Z2MEX_"):
@@ -182,6 +190,26 @@ def create_unit(unit, parent_id, name, **device_options):
     if existing is not None:
         return existing
 
+    # Domoticz may already have the Unit in its database while the Python
+    # Devices[parent].Units cache is stale. Refresh before attempting Create().
+    _refresh_parent(parent_id)
+    existing = get_unit(parent_id, unit)
+    if existing is not None:
+        debug(
+            "Reusing refreshed DomoticzEx Unit "
+            + parent_id + "/" + str(unit) + " (" + name + ")"
+        )
+        return existing
+
+    parent = get_devices().get(parent_id) if get_devices() is not None else None
+    cached_units = getattr(parent, "Units", {}) if parent is not None else {}
+    debug(
+        "Creating DomoticzEx Unit "
+        + parent_id + "/" + str(unit)
+        + "; cached Unit keys before Create: "
+        + repr(list(cached_units.keys()))
+    )
+
     Domoticz.Unit(
         DeviceID=parent_id,
         Unit=unit,
@@ -191,8 +219,18 @@ def create_unit(unit, parent_id, name, **device_options):
 
     created = get_unit(parent_id, unit)
     if created is None:
+        # Some framework builds update the database before the cached parent.
+        _refresh_parent(parent_id)
+        created = get_unit(parent_id, unit)
+
+    if created is None:
+        parent = get_devices().get(parent_id) if get_devices() is not None else None
+        cached_units = getattr(parent, "Units", {}) if parent is not None else {}
         raise RuntimeError(
-            "DomoticzEx did not expose created Unit " + parent_id + "/" + str(unit)
+            "DomoticzEx did not expose created Unit "
+            + parent_id + "/" + str(unit)
+            + "; cached Unit keys after Create/Refresh: "
+            + repr(list(cached_units.keys()))
         )
     return created
 
@@ -227,8 +265,6 @@ def delete_unit(parent_id, unit):
         return False
 
     device.Delete()
-    # DomoticzEx keeps deleted Units in its in-memory collection until explicitly
-    # removed by the plugin. Remove the actual collection key (which may be str).
     if key is not None:
         try:
             units.pop(key, None)
@@ -238,13 +274,12 @@ def delete_unit(parent_id, unit):
 
 
 def delete_unit_alias(parent_id, alias):
-    """Delete one plugin-owned Unit and its alias assignment."""
+    """Delete only one plugin-owned Unit and its alias assignment."""
     assignments = get_unit_assignments(parent_id)
     unit = assignments.get(alias)
     if unit is None:
         return False
 
-    # Delete the Unit first. Keep the mapping if Domoticz rejects deletion.
     delete_unit(parent_id, unit)
     if get_unit(parent_id, unit) is not None:
         raise RuntimeError(
