@@ -62,10 +62,9 @@ def get_unit_assignments(parent_id):
 
     # Validate the entire map before any caller can use or extend it.
     validated = {}
-    allocate_unit("__validation__", validated) if False else None
     used = set()
     for alias, unit in value.items():
-        if not isinstance(alias, str) or not alias or "_" in alias:
+        if not isinstance(alias, str) or not alias:
             raise RuntimeError("Invalid alias in stored DomoticzEx Unit map: " + repr(alias))
         if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
             raise RuntimeError("Invalid Unit in stored DomoticzEx Unit map: " + repr(unit))
