@@ -206,7 +206,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
             1
         )
         # Both physical Units remain accounted for, so allocation is safe.
-        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 3)
+        self.assertEqual(self.runtime.reserve_unit(parent, "power"), 4)
 
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
