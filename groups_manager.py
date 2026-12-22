@@ -12,7 +12,8 @@ class GroupsManager:
         self.groups = {}
 
     def register_groups(self, groups):
-        self.groups = {}
+        previous_groups = self.groups
+        current_groups = {}
 
         for item in groups:
             group_name = item['friendly_name']
@@ -25,11 +26,22 @@ class GroupsManager:
             }
 
             domoticz.log('Group ' + group_name)
+            if group_name in previous_groups:
+                current_groups[group_name] = previous_groups[group_name]
+                continue
+
             adapter = self._get_adapter(group_name)
             adapter.name = group_name
             adapter.zigbee_device = device_data
             adapter.register()
-            self.groups[group_id] = adapter
+            current_groups[group_name] = adapter
+
+        # Remove only groups no longer reported by the Zigbee2MQTT bridge.
+        for group_name, old_adapter in previous_groups.items():
+            if group_name not in current_groups:
+                old_adapter.remove()
+
+        self.groups = current_groups
 
     def _get_adapter(self, group_name):
         domoticz_devices = domoticz.get_devices()
