@@ -130,15 +130,39 @@ def get_unit_for_alias(parent_id, alias):
     return get_unit_assignments(parent_id).get(alias)
 
 
+def _unit_collection_entry(units, unit):
+    """Resolve a Unit regardless of whether DomoticzEx keys Units by int or str."""
+    if units is None:
+        return None, None
+
+    for key in (unit, str(unit)):
+        try:
+            if key in units:
+                return key, units[key]
+        except (TypeError, KeyError):
+            pass
+
+    # Some DomoticzEx builds expose Unit objects through a collection whose
+    # dictionary key is not the numeric Unit. Match the object's Unit field.
+    try:
+        values = units.values()
+    except AttributeError:
+        values = ()
+
+    for key, candidate in enumerate(values):
+        if getattr(candidate, "Unit", None) == unit:
+            return key, candidate
+    return None, None
+
+
 def get_unit(parent_id, unit):
     devices = get_devices()
     if devices is None or parent_id not in devices:
         return None
     parent = devices[parent_id]
     units = getattr(parent, "Units", None)
-    if units is None or unit not in units:
-        return None
-    return units[unit]
+    _, device = _unit_collection_entry(units, unit)
+    return device
 
 
 def get_existing_unit(parent_id, unit):
@@ -198,13 +222,18 @@ def delete_unit(parent_id, unit):
 
     parent = devices[parent_id]
     units = getattr(parent, "Units", None)
-    if units is None or unit not in units:
+    key, device = _unit_collection_entry(units, unit)
+    if device is None:
         return False
 
-    units[unit].Delete()
+    device.Delete()
     # DomoticzEx keeps deleted Units in its in-memory collection until explicitly
-    # removed by the plugin. Mirror the upstream lifecycle to allow safe re-create.
-    units.pop(unit, None)
+    # removed by the plugin. Remove the actual collection key (which may be str).
+    if key is not None:
+        try:
+            units.pop(key, None)
+        except AttributeError:
+            pass
     return True
 
 
