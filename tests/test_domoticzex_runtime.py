@@ -1,4 +1,5 @@
 import importlib
+import json
 import sys
 import types
 import unittest
@@ -82,6 +83,7 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         sys.modules["DomoticzEx"] = FakeDomoticzEx()
         sys.modules["plugin"] = fake_plugin
         cls.runtime = importlib.import_module("domoticz")
+        cls.api_module = importlib.import_module("api.api")
 
     @classmethod
     def tearDownClass(cls):
@@ -143,6 +145,41 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(self.runtime.reserve_unit(second, "state"), 1)
         self.assertEqual(self.runtime.get_unit_for_alias(first, "state"), 1)
         self.assertEqual(self.runtime.get_unit_for_alias(second, "state"), 1)
+
+    def test_api_transport_uses_isolated_domoticzex_parent_and_unit(self):
+        api = self.api_module.API(fake_plugin.Devices, lambda command, data: None)
+        transport = self.runtime.get_unit("Z2MEX_API", 1)
+
+        self.assertIsNotNone(transport)
+        self.assertEqual(transport.Name, "Zigbee2MQTT API Transport")
+
+        transport.sValue = json.dumps({
+            "type": "request",
+            "requestId": "test-1",
+            "command": "does_not_exist",
+            "params": {}
+        })
+        self.assertTrue(api.handle_device_modified("Z2MEX_API", 1))
+        response = json.loads(transport.sValue)
+        self.assertEqual(response["requestId"], "test-1")
+        self.assertTrue(response["isError"])
+        self.assertEqual(response["payload"], "unknown command")
+        self.assertFalse(api.handle_device_modified("Z2MEX_OTHER", 1))
+
+    def test_more_than_255_widgets_fit_across_independent_parents(self):
+        total = 0
+        for parent_index in range(130):
+            parent = "Z2MEX_" + format(parent_index, "016x")
+            self.assertEqual(self.runtime.reserve_unit(parent, "state"), 1)
+            self.assertEqual(self.runtime.reserve_unit(parent, "battery"), 2)
+            total += 2
+
+        self.assertGreater(total, 255)
+        self.assertEqual(total, 260)
+        self.assertEqual(
+            self.runtime.get_unit_for_alias("Z2MEX_" + format(129, "016x"), "battery"),
+            2
+        )
 
 
 if __name__ == "__main__":
