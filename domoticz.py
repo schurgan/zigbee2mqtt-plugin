@@ -208,6 +208,25 @@ def delete_unit(parent_id, unit):
     return True
 
 
+def delete_unit_alias(parent_id, alias):
+    """Delete one plugin-owned Unit and its alias assignment."""
+    assignments = get_unit_assignments(parent_id)
+    unit = assignments.get(alias)
+    if unit is None:
+        return False
+
+    # Delete the Unit first. Keep the mapping if Domoticz rejects deletion.
+    delete_unit(parent_id, unit)
+    if get_unit(parent_id, unit) is not None:
+        raise RuntimeError(
+            "DomoticzEx did not delete obsolete Unit " + parent_id + "/" + str(unit)
+        )
+
+    del assignments[alias]
+    save_unit_assignments(parent_id, assignments)
+    return True
+
+
 def get_plugin_config(key=None):
     config = {
         "trackLinkQuality": False if plugin.Parameters["Mode4"] == 'No' else True,
