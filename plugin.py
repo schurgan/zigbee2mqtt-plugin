@@ -1,5 +1,5 @@
 """
-<plugin key="Zigbee2MQTT" name="Zigbee2MQTT" version="3.0.0" externallink="https://github.com/schurgan/zigbee2mqtt-plugin">
+<plugin key="Zigbee2MQTTEx" name="Zigbee2MQTTEx (DomoticzEx Test)" version="3.1.0" externallink="https://github.com/schurgan/zigbee2mqtt-plugin">
     <description>
       <h2>Zigbee2MQTT Plugin</h2>
         <p>Plugin to add support for <a href="https://github.com/Koenkk/zigbee2mqtt">zigbee2mqtt</a> project</p>
@@ -219,15 +219,15 @@ class BasePlugin:
         try:
             source_path = os.path.dirname(os.path.abspath(__file__)) + '/frontend'
             templates_path = os.path.abspath(source_path + '/../../../www/templates')
-            dst_plugin_path = templates_path + '/zigbee2mqtt'
+            dst_plugin_path = templates_path + '/zigbee2mqtt_ex'
 
             Domoticz.Debug('Copying files from ' + source_path + ' to ' + templates_path)
 
             if not (os.path.isdir(dst_plugin_path)):
                 os.makedirs(dst_plugin_path)
 
-            copy2(source_path + '/zigbee2mqtt.html', templates_path)
-            copy2(source_path + '/zigbee2mqtt.js', templates_path)
+            copy2(source_path + '/zigbee2mqtt.html', templates_path + '/zigbee2mqtt_ex.html')
+            copy2(source_path + '/zigbee2mqtt.js', templates_path + '/zigbee2mqtt_ex.js')
             copy2(source_path + '/zigbee_devices.js', dst_plugin_path)
             copy2(source_path + '/zigbee_groups.js', dst_plugin_path)
             copy2(source_path + '/libs/leaflet.js', dst_plugin_path)
@@ -252,10 +252,10 @@ class BasePlugin:
             if (os.path.isdir(dst_plugin_path)):
                 rmtree(dst_plugin_path)
 
-            if os.path.exists(templates_path + "/zigbee2mqtt.html"):
+            if os.path.exists(templates_path + "/zigbee2mqtt_ex.html"):
                 os.remove(templates_path + "/zigbee2mqtt.html")
 
-            if os.path.exists(templates_path + "/zigbee2mqtt.js"):
+            if os.path.exists(templates_path + "/zigbee2mqtt_ex.js"):
                 os.remove(templates_path + "/zigbee2mqtt.js")
 
             Domoticz.Log('Uninstalling plugin custom page completed.')
