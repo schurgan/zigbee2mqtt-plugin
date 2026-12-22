@@ -1,0 +1,142 @@
+import importlib
+import sys
+import types
+import unittest
+
+
+class FakeUnit:
+    def __init__(self, parent_id, unit, **kwargs):
+        self.parent_id = parent_id
+        self.Unit = unit
+        self.__dict__.update(kwargs)
+        self.nValue = 0
+        self.sValue = ""
+
+    def Update(self):
+        return None
+
+    def Delete(self):
+        parent = fake_plugin.Devices[self.parent_id]
+        parent.Units.pop(self.Unit, None)
+
+
+class FakeUnitBuilder:
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+
+    def Create(self):
+        parent_id = self.kwargs["DeviceID"]
+        unit = self.kwargs["Unit"]
+        parent = fake_plugin.Devices.setdefault(
+            parent_id, types.SimpleNamespace(Units={})
+        )
+        parent.Units[unit] = FakeUnit(
+            parent_id,
+            unit,
+            **{key: value for key, value in self.kwargs.items()
+               if key not in ("DeviceID", "Unit")}
+        )
+
+
+class FakeDomoticzEx(types.ModuleType):
+    def __init__(self):
+        super().__init__("DomoticzEx")
+        self.config = {}
+
+    def Configuration(self, value=None):
+        if value is None:
+            return dict(self.config)
+        self.config = dict(value)
+        return dict(self.config)
+
+    def Unit(self, **kwargs):
+        return FakeUnitBuilder(**kwargs)
+
+    def Log(self, message):
+        pass
+
+    def Error(self, message):
+        pass
+
+    def Debug(self, message):
+        pass
+
+
+fake_plugin = types.ModuleType("plugin")
+fake_plugin.Devices = {}
+fake_plugin.Parameters = {
+    "Mode2": "",
+    "Mode4": "Yes",
+    "Mode5": "Yes",
+}
+
+
+class DomoticzExRuntimeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.old_domoticzex = sys.modules.get("DomoticzEx")
+        cls.old_plugin = sys.modules.get("plugin")
+        cls.old_domoticz = sys.modules.pop("domoticz", None)
+
+        sys.modules["DomoticzEx"] = FakeDomoticzEx()
+        sys.modules["plugin"] = fake_plugin
+        cls.runtime = importlib.import_module("domoticz")
+
+    @classmethod
+    def tearDownClass(cls):
+        sys.modules.pop("domoticz", None)
+        if cls.old_domoticzex is None:
+            sys.modules.pop("DomoticzEx", None)
+        else:
+            sys.modules["DomoticzEx"] = cls.old_domoticzex
+        if cls.old_plugin is None:
+            sys.modules.pop("plugin", None)
+        else:
+            sys.modules["plugin"] = cls.old_plugin
+        if cls.old_domoticz is not None:
+            sys.modules["domoticz"] = cls.old_domoticz
+
+    def setUp(self):
+        fake_plugin.Devices.clear()
+        sys.modules["DomoticzEx"].config.clear()
+
+    def test_persistent_assignment_and_unit_lifecycle(self):
+        parent = "Z2MEX_00124b001234abcd"
+
+        self.assertEqual(self.runtime.reserve_unit(parent, "endpoint_state"), 1)
+        self.assertEqual(self.runtime.reserve_unit(parent, "battery"), 2)
+        self.assertEqual(self.runtime.reserve_unit(parent, "endpoint_state"), 1)
+
+        unit = self.runtime.create_unit(
+            1, parent, "Test switch", TypeName="Switch", Image=1
+        )
+        self.assertIs(unit, self.runtime.get_unit(parent, 1))
+        self.assertEqual(unit.Name, "Test switch")
+        self.assertEqual(unit.TypeName, "Switch")
+
+        self.runtime.update_device(unit, {"nValue": 1, "sValue": "On"})
+        self.assertEqual(unit.nValue, 1)
+        self.assertEqual(unit.sValue, "On")
+
+        self.assertTrue(self.runtime.delete_unit(parent, 1))
+        self.assertIsNone(self.runtime.get_unit(parent, 1))
+
+    def test_refuses_unmapped_existing_units(self):
+        parent = "Z2MEX_00124b001234abcd"
+        self.runtime.create_unit(7, parent, "Foreign unit", TypeName="Text")
+
+        with self.assertRaises(RuntimeError):
+            self.runtime.reserve_unit(parent, "new_alias")
+
+    def test_parent_ids_are_scoped_and_separate(self):
+        first = "Z2MEX_00124b001234abcd"
+        second = "Z2MEX_00124b00abcdef12"
+
+        self.assertEqual(self.runtime.reserve_unit(first, "state"), 1)
+        self.assertEqual(self.runtime.reserve_unit(second, "state"), 1)
+        self.assertEqual(self.runtime.get_unit_for_alias(first, "state"), 1)
+        self.assertEqual(self.runtime.get_unit_for_alias(second, "state"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
