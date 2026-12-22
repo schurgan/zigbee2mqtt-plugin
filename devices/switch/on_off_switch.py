@@ -26,15 +26,6 @@ class OnOffSwitch(Device):
         n_value = self.get_numeric_value(value, device)
         return 'On' if n_value == 1 else 'Off'
 
-    def update_device(self, device, values):
-        # Keep metadata updates (battery and signal quality) even when the
-        # switch state itself has not changed.
-        if any(
-            getattr(device, key, None) != new_value
-            for key, new_value in values.items()
-        ):
-            super().update_device(device, values)
-
     def handle_command(self, device_data, command, level, color):
         device = self.get_device(device_data['ieee_addr'], self.alias)
         if device is None:
