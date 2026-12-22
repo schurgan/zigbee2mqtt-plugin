@@ -134,6 +134,19 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertIs(recreated, self.runtime.get_unit(parent, 1))
         self.assertEqual(recreated.Name, "Test switch again")
 
+    def test_unit_lookup_reuses_string_keyed_domoticzex_units(self):
+        parent = "Z2MEX_00124b001234abcd"
+        existing = FakeUnit(parent, 4, Name="Existing power", TypeName="Custom")
+        fake_plugin.Devices[parent] = types.SimpleNamespace(Units={"4": existing})
+
+        self.assertIs(self.runtime.get_unit(parent, 4), existing)
+        self.assertIs(
+            self.runtime.create_unit(4, parent, "Existing power", TypeName="Custom"),
+            existing
+        )
+        self.assertTrue(self.runtime.delete_unit(parent, 4))
+        self.assertIsNone(self.runtime.get_unit(parent, 4))
+
     def test_delete_unit_alias_removes_only_selected_plugin_unit(self):
         parent = "Z2MEX_00124b001234abcd"
         for alias in ("state", "signal", "volt", "ampere", "kwh"):
