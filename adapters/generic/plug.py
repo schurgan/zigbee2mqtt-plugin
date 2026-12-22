@@ -59,6 +59,13 @@ class PlugAdapter(OnOffSwitchAdapter):
             domoticz.debug(
                 'Merged identical legacy state/switch assignment for ' + parent_id
             )
+        elif migration == 'preserved_legacy':
+            active_unit = domoticz.get_unit_for_alias(parent_id, 'switch')
+            domoticz.debug(
+                'Preserved legacy switch Unit ' + str(active_unit)
+                + ' for ' + parent_id
+                + '; the newer duplicate Unit remains archived and untouched.'
+            )
         elif migration == 'conflict':
             old_unit = domoticz.get_unit_for_alias(parent_id, 'state')
             new_unit = domoticz.get_unit_for_alias(parent_id, 'switch')
@@ -68,9 +75,11 @@ class PlugAdapter(OnOffSwitchAdapter):
                 + '). Both Units were retained; no automatic deletion performed.'
             )
 
-        # Remove obsolete plugin-owned children, but retain state on conflict
-        # so a potentially history-bearing Unit is never deleted automatically.
+        # Keep archived duplicate assignments reserved. They must not be
+        # deleted or treated as unmanaged while the active alias is repaired.
         for alias in list(domoticz.get_unit_assignments(parent_id)):
+            if alias.startswith('_legacy_duplicate_'):
+                continue
             if alias not in self.ALLOWED_ALIASES:
                 domoticz.delete_unit_alias(parent_id, alias)
 
