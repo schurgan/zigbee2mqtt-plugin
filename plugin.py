@@ -49,7 +49,7 @@
     </params>
 </plugin>
 """
-import Domoticz
+import DomoticzEx as Domoticz
 import json
 import time
 import re
@@ -93,22 +93,22 @@ class BasePlugin:
         self.uninstall()
 
 
-    def onCommand(self, Unit, Command, Level, Color):
-        Domoticz.Debug("onCommand: " + Command + ", level (" + str(Level) + ") Color:" + Color)
+    def onCommand(self, DeviceID, Unit, Command, Level, Color):
+        Domoticz.Debug(
+            "onCommand: " + Command + ", parent (" + str(DeviceID)
+            + "), unit (" + str(Unit) + "), level (" + str(Level)
+            + ") Color:" + str(Color)
+        )
 
-        message = None
-        device = Devices[Unit] #Devices is Domoticz collection of devices for this hardware
-        device_params = device.DeviceID.split('_')
-        entity_id = device_params[0]
+        message = self.devices_manager.handle_command(
+            DeviceID, Unit, Command, Level, Color
+        )
+        if message is None:
+            message = self.groups_manager.handle_command(
+                DeviceID, Unit, Command, Level, Color
+            )
 
-        if (self.devices_manager.get_device_by_id(entity_id) != None):
-            message = self.devices_manager.handle_command(device, Command, Level, Color)
-        elif(self.groups_manager.get_group_by_deviceid(device.DeviceID) != None):
-            message = self.groups_manager.handle_command(device, Command, Level, Color)
-        else:
-            Domoticz.Log('Can\'t process command from device "' + device.Name + '"')
-
-        if (message != None):
+        if message is not None:
             self.publishToMqtt(message['topic'], message['payload'])
 
     def onApiCommand(self, command, data):
@@ -129,9 +129,8 @@ class BasePlugin:
     def onDisconnect(self, Connection):
         self.mqttClient.onDisconnect(Connection)
 
-    def onDeviceModified(self, unit):
-        if (unit == 255):
-            self.api.handle_request(Devices[unit].sValue)
+    def onDeviceModified(self, DeviceID, Unit):
+        if self.api.handle_device_modified(DeviceID, Unit):
             return
 
     def onMessage(self, Connection, Data):
@@ -280,9 +279,9 @@ def onConnect(Connection, Status, Description):
     global _plugin
     _plugin.onConnect(Connection, Status, Description)
 
-def onDeviceModified(Unit):
+def onDeviceModified(DeviceID, Unit):
     global _plugin
-    _plugin.onDeviceModified(Unit)
+    _plugin.onDeviceModified(DeviceID, Unit)
 
 def onDisconnect(Connection):
     global _plugin
@@ -292,9 +291,9 @@ def onMessage(Connection, Data):
     global _plugin
     _plugin.onMessage(Connection, Data)
 
-def onCommand(Unit, Command, Level, Color):
+def onCommand(DeviceID, Unit, Command, Level, Color):
     global _plugin
-    _plugin.onCommand(Unit, Command, Level, Color)
+    _plugin.onCommand(DeviceID, Unit, Command, Level, Color)
 
 def onHeartbeat():
     global _plugin
