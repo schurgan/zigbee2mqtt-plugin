@@ -1,6 +1,6 @@
 import domoticz
 from adapters.on_off_switch_adapter import OnOffSwitchAdapter
-from devices.sensor.power import PowerSensor
+from devices.sensor.kwh import KwhSensor
 
 
 def _iter_features(exposes):
@@ -33,16 +33,26 @@ class PlugAdapter(OnOffSwitchAdapter):
         names = {feature.get('name') for feature in features}
 
         has_power = bool(names.intersection({'power', 'voltage', 'current'}))
-        if has_power:
-            self.power_sensor = PowerSensor(
-                domoticz.get_devices(), 'power', 'power', ' (Power)'
+        has_energy = 'energy' in names
+
+        # Domoticz kWh meters require both instantaneous power (W) and a
+        # cumulative energy counter (Wh). Do not create a Custom/W sensor or
+        # fabricate energy when the Zigbee device does not expose that counter.
+        if has_power and has_energy:
+            self.power_sensor = KwhSensor(
+                domoticz.get_devices(), 'power', ['power', 'energy'], ' (Power)'
             )
             self.devices.append(self.power_sensor)
+        elif has_power:
+            domoticz.debug(
+                'Plug ' + str(self.name)
+                + ' exposes power but no cumulative energy counter; skipping kWh meter.'
+            )
 
         for feature in features:
             name = feature.get('name')
             prop = feature.get('property')
-            if name in {'power', 'voltage', 'current'} and prop:
+            if name in {'power', 'voltage', 'current', 'energy'} and prop:
                 self._power_properties[name] = prop
 
         parent_id = domoticz.get_parent_device_id(device_data)
