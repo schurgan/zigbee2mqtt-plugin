@@ -133,6 +133,20 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertIs(recreated, self.runtime.get_unit(parent, 1))
         self.assertEqual(recreated.Name, "Test switch again")
 
+    def test_metadata_update_can_skip_history_logging(self):
+        parent = "Z2MEX_00124b001234abcd"
+        unit = self.runtime.create_unit(1, parent, "Test sensor", TypeName="Custom")
+
+        self.runtime.update_device(
+            unit, {"SignalLevel": 7, "BatteryLevel": 90}, log=False
+        )
+        self.assertEqual(unit.SignalLevel, 7)
+        self.assertEqual(unit.BatteryLevel, 90)
+        self.assertEqual(unit.last_update_options["Log"], False)
+
+        self.runtime.update_device(unit, {"nValue": 1, "sValue": "On"}, log=True)
+        self.assertEqual(unit.last_update_options["Log"], True)
+
     def test_refuses_unmapped_existing_units(self):
         parent = "Z2MEX_00124b001234abcd"
         self.runtime.create_unit(7, parent, "Foreign unit", TypeName="Text")
