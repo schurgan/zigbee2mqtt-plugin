@@ -2,53 +2,61 @@
 
 ## Safety rules
 
-- This work stays on `feature/domoticzex-device-expansion`; `master` is not modified.
-- The existing plugin installation and its Domoticz hardware instance must remain untouched during development.
-- Do not delete, rename, or recreate existing Domoticz devices as part of an in-place upgrade.
-- The first usable build must be installable as a separate plugin directory and a separate Domoticz hardware instance.
-- The old plugin must remain available for immediate rollback. No migration of existing device records is allowed in the first test build.
+- All migration work remains on `feature/domoticzex-device-expansion`; `master` is unchanged.
+- The existing plugin directory and its Domoticz hardware instance must remain untouched.
+- The test build uses the isolated `Z2MEX_` parent namespace and a separate `Zigbee2MQTTEx` hardware key.
+- Existing legacy DeviceIDs and widgets are never migrated, renamed, deleted, or recreated.
+- The first test install must use a separate plugin directory and a separate Domoticz hardware instance.
+- Rollback is by stopping/disabling the test hardware instance and re-enabling the legacy hardware instance. Test Units remain isolated under `Z2MEX_` and can be removed separately after validation.
 
-## Findings from the current code
+## Architecture findings
 
-The current implementation uses the legacy flat plugin API:
+The original implementation used the legacy flat plugin API:
 
-- `domoticz.py:get_first_available_unit()` allocates hardware-global Units 1–253.
-- `devices/device.py` creates one `Domoticz.Device(Unit=..., DeviceID=...)` per logical feature and resolves devices by scanning the flat `Devices` mapping.
-- `plugin.py:onCommand()` uses the legacy callback signature and assumes `Devices[Unit]`.
-- `api/api.py` reserves Unit 255 as an API transport device.
-- `devices_manager.py` and the group manager decode commands by parsing the legacy DeviceID string.
+- `domoticz.py:get_first_available_unit()` allocated hardware-global Units 1–253.
+- `devices/device.py` created one `Domoticz.Device(Unit=..., DeviceID=...)` per logical feature and searched the flat `Devices` map.
+- `plugin.py:onCommand()` used the legacy callback signature and assumed `Devices[Unit]`.
+- `api/api.py` reserved Unit 255 as an API transport device.
+- Device and group command dispatch parsed the legacy `IEEE_ALIAS` DeviceID string.
 
-DomoticzEx instead exposes a hierarchical collection: `Devices[DeviceID].Units[Unit]`. Logical widgets are created with `Domoticz.Unit(DeviceID=..., Unit=...).Create()`, and command callbacks include both DeviceID and Unit. The upstream Domoticz-Zigbee implementation demonstrates this model.
+DomoticzEx exposes a hierarchical collection: `Devices[DeviceID].Units[Unit]`. Logical widgets are created with `Domoticz.Unit(DeviceID=..., Unit=...).Create()`, and command callbacks carry both DeviceID and Unit. The upstream Domoticz-Zigbee implementation was used to verify these contracts, including the Unit update and delete lifecycle.
 
-## Implementation status
+## Implemented on the feature branch
 
-### Completed foundation
+- Added `domoticzex_identity.py` for namespaced IEEE/group parent IDs, alias validation, stable Unit allocation (1–254 per parent), and parent-scoped configuration keys.
+- Added the Ex-only runtime layer in `domoticz.py`: persistent alias-to-Unit mappings, fail-closed validation of corrupt maps and unmanaged Units, child Unit create/update/delete, and post-create verification.
+- Refactored the base device class and widget creators to use parent DeviceID plus child Unit. The per-device Unit map survives plugin restarts and bridge device-list reordering.
+- Refactored adapter dispatch, device manager, group manager, and plugin callbacks to use the DomoticzEx `(DeviceID, Unit)` signatures.
+- Moved the API transport from legacy Unit 255 to `Z2MEX_API/1`.
+- Namespaced the test plugin metadata, custom page, frontend assets, and uninstall cleanup so the test plugin does not overwrite or remove the legacy plugin page.
+- Kept a separate persistent Unit assignment for each device or group. Deleting a child widget removes only that child from DomoticzEx's in-memory Units collection; its assignment is retained so it can be recreated with the same Unit.
 
-- Added `domoticzex_identity.py` with namespaced parent DeviceIDs, strict IEEE/alias validation, stable alias-to-Unit allocation (1–254), and per-parent configuration keys.
-- Added `tests/test_domoticzex_identity.py` for normalized identities, invalid input, stable allocation, lowest-free allocation, duplicate/corrupt persisted mappings, capacity, and legacy ID preservation.
-- The allocation helper is runtime-independent; it does not yet read/write Domoticz configuration or create DomoticzEx units.
+## Automated checks
 
-### Remaining implementation work
+- `tests/test_domoticzex_identity.py` covers ID generation, alias preservation, stable allocation, invalid/duplicate maps, capacity, and compatibility identity.
+- `tests/test_domoticzex_runtime.py` uses a fake DomoticzEx runtime to cover persistent per-parent allocation, Unit creation/update/deletion/recreation, and protection against unmanaged Units.
+- `.github/workflows/domoticzex.yml` compiles the Python sources and runs unittest discovery on branch pushes and pull requests.
+- A previous workflow run completed successfully, but it predates the latest integration changes. The current head must pass CI again before the branch is called test-ready.
 
-1. Introduce the runtime DomoticzEx device access layer and persistent Configuration read/write. It must not silently fall back to the legacy flat API.
-2. Convert all device classes to create/update/delete child Units and resolve them by parent DeviceID plus Unit.
-3. Update universal and vendor-specific adapters, group handling, command dispatch, device removal, and MQTT bridge API handling.
-4. Move the API transport from the legacy reserved Unit 255 to its own DomoticzEx DeviceID and Unit.
-5. Add integration tests for persistence across restart, command routing, removal, API transport, and more than 255 logical widgets across multiple Zigbee devices.
-6. Add a separate-install test procedure and rollback instructions before declaring the branch test-ready.
+## Separate-install test procedure
 
-## Important compatibility and migration constraints
+1. Clone or check out this branch into a new plugin directory. Do not replace the legacy plugin directory.
+2. Add a second Domoticz hardware instance using the `Zigbee2MQTTEx` plugin. Keep the existing Zigbee2MQTT hardware instance enabled.
+3. Configure the test instance for the same MQTT broker and Zigbee2MQTT base topic. Use a distinct MQTT Client ID if one is configured manually.
+4. Confirm in the Domoticz log that the new hardware starts, receives the bridge device list, and creates only `Z2MEX_` parents and child Units.
+5. Exercise a small selection of devices first: on/off, dimmer, one sensor, a group, and the API page. Check command routing and restart persistence before broad use.
+6. Confirm that the legacy hardware instance and its widgets remain unchanged.
 
-- Existing legacy DeviceIDs are of the form `IEEE_ALIAS`. A DomoticzEx parent/child layout changes the storage identity to `DeviceID + Unit`; this cannot be treated as a transparent in-place update.
-- The first test release must create a separate, clearly prefixed namespace for its DeviceIDs so it cannot collide with the legacy plugin or other Domoticz hardware.
-- Do not run both implementations against the same DeviceID namespace.
-- The test build is not ready until the installed DomoticzEx API signature is verified against the user's exact Domoticz stable build and all automated tests pass.
+## Rollback
 
-## Acceptance criteria
+1. Stop or disable only the `Zigbee2MQTTEx` hardware instance.
+2. Re-enable the existing legacy Zigbee2MQTT hardware instance if needed.
+3. Do not uninstall or modify the legacy plugin directory.
+4. The test plugin's `onStop` removes only its own `zigbee2mqtt_ex` frontend files. Domoticz test Units remain under the isolated `Z2MEX_` namespace and can be removed separately after confirming they are no longer needed.
 
-- More than 255 logical widgets can be created across the Zigbee network.
-- No existing legacy widget is modified or deleted.
-- Widget identity and alias-to-Unit assignment survive plugin restart and bridge device-list reordering.
-- On/off, dimmer, selector, RGB/RGBW/CT, sensors, battery, link quality, groups, and API commands work.
-- Removing one Zigbee device removes only its own test widgets.
-- The old plugin can be restored by stopping the test hardware instance and re-enabling the old one; no database conversion is required.
+## Remaining release gates
+
+- Current branch head must pass the new GitHub Actions workflow.
+- DomoticzEx signatures and behavior must be exercised on the user's exact Domoticz stable build; a fake runtime cannot prove host-level compatibility.
+- Confirm that the custom page is discovered and the API transport can be selected in the live Domoticz UI.
+- Complete a limited live test before declaring the branch production-ready.
