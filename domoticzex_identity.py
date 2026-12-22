@@ -17,10 +17,10 @@ def parent_device_id(ieee_address):
     """Return a namespaced DomoticzEx parent ID for a Zigbee IEEE address."""
     if not isinstance(ieee_address, str) or not ieee_address.strip():
         raise ValueError("ieee_address must be a non-empty string")
-    normalized = ieeeee = ieee_address.strip().lower()
+    normalized = ieee_address.strip().lower()
     if not re.fullmatch(r"0x[0-9a-f]{16}", normalized):
         raise ValueError("invalid Zigbee IEEE address: " + repr(ieee_address))
-    return NAMESPACE + "_" + ieeeee[2:]
+    return NAMESPACE + "_" + normalized[2:]
 
 
 def normalize_alias(alias):
