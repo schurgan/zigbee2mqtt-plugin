@@ -1,11 +1,12 @@
 from decimal import Decimal
-import Domoticz
+import DomoticzEx as Domoticz
+import domoticz
 from devices.device import Device
 
 
 class TemperatureHumiditySensor(Device):
     def create_device(self, unit, device_id, device_name):
-        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, TypeName="Temp+Hum").Create()
+        return domoticz.create_unit(unit, device_id, device_name, TypeName="Temp+Hum")
 
     def get_numeric_value(self, value, device):
         return 0
