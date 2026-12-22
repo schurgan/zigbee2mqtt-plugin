@@ -133,7 +133,17 @@ class Device:
             'SignalLevel': message.get_signal_level() or device.SignalLevel,
         }
         device_values.update(self.get_device_args(value, device, message))
-        self.update_device(device, device_values)
+
+        # Avoid writing duplicate values to Domoticz (and its history tables).
+        # BatteryLevel and SignalLevel are included in this comparison so that
+        # changes in battery or link quality are still propagated independently
+        # of the sensor's primary value.
+        changed = any(
+            getattr(device, key, None) != new_value
+            for key, new_value in device_values.items()
+        )
+        if changed:
+            self.update_device(device, device_values)
 
     def handle_command(self, device_data, command, level, color):
         self._set_device_context(device_data)
