@@ -180,7 +180,7 @@ def update_device(device, values):
         raise ValueError("Cannot update a missing DomoticzEx Unit")
     for key, value in values.items():
         setattr(device, key, value)
-    device.Update()
+    device.Update(Log=True, UpdateProperties=True, UpdateOptions=('Options' in values))
 
 
 def delete_unit(parent_id, unit):
