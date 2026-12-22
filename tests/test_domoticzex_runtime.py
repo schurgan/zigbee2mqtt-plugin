@@ -265,6 +265,28 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertEqual(unit.sValue, "Off")
         self.assertTrue(unit.last_update_options["Log"])
 
+    def test_plug_power_prefers_direct_value_and_calculates_fallback(self):
+        from adapters.generic.plug import PlugAdapter
+        from zigbee_message import ZigbeeMessage
+
+        adapter = PlugAdapter(fake_plugin.Devices)
+
+        # No direct power: voltage × current supplies an apparent-power estimate.
+        converted = adapter.convert_message(
+            ZigbeeMessage({"voltage": 230, "current": 0.5})
+        )
+        self.assertEqual(converted.raw["power"], 115.0)
+
+        # A later current-only report reuses the latest voltage.
+        converted = adapter.convert_message(ZigbeeMessage({"current": 1.0}))
+        self.assertEqual(converted.raw["power"], 230.0)
+
+        # A real power reading always takes precedence over the estimate.
+        converted = adapter.convert_message(
+            ZigbeeMessage({"voltage": 230, "current": 2.0, "power": 321})
+        )
+        self.assertEqual(converted.raw["power"], 321)
+
     def test_refuses_unmapped_existing_units(self):
         parent = "Z2MEX_00124b001234abcd"
         self.runtime.create_unit(7, parent, "Foreign unit", TypeName="Text")
