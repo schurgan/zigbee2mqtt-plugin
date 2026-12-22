@@ -181,13 +181,13 @@ def create_transport_unit(parent_id, unit, name, **device_options):
     return create_unit(unit, parent_id, name, **device_options)
 
 
-def update_device(device, values):
-    """Update an existing DomoticzEx Unit using its property/update contract."""
+def update_device(device, values, log=True):
+    """Update an existing DomoticzEx Unit; optionally suppress history logging."""
     if device is None:
         raise ValueError("Cannot update a missing DomoticzEx Unit")
     for key, value in values.items():
         setattr(device, key, value)
-    device.Update(Log=True, UpdateProperties=True, UpdateOptions=('Options' in values))
+    device.Update(Log=log, UpdateProperties=True, UpdateOptions=('Options' in values))
 
 
 def delete_unit(parent_id, unit):
