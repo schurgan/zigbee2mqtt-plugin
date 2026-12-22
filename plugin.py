@@ -244,24 +244,28 @@ class BasePlugin:
         Domoticz.Log('Uninstalling plugin custom page...')
 
         try:
-            templates_path = os.path.abspath(os.path.dirname(os.path.abspath(__file__)) + '/../../../www/templates')
-            dst_plugin_path = templates_path + '/zigbee2mqtt'
+            templates_path = os.path.abspath(
+                os.path.dirname(os.path.abspath(__file__)) + '/../../../www/templates'
+            )
+            dst_plugin_path = templates_path + '/zigbee2mqtt_ex'
 
-            Domoticz.Debug('Removing files from ' + templates_path)
+            Domoticz.Debug('Removing only the DomoticzEx test page from ' + templates_path)
 
-            if (os.path.isdir(dst_plugin_path)):
+            if os.path.isdir(dst_plugin_path):
                 rmtree(dst_plugin_path)
 
-            if os.path.exists(templates_path + "/zigbee2mqtt_ex.html"):
-                os.remove(templates_path + "/zigbee2mqtt.html")
-
-            if os.path.exists(templates_path + "/zigbee2mqtt_ex.js"):
-                os.remove(templates_path + "/zigbee2mqtt.js")
+            test_html = templates_path + "/zigbee2mqtt_ex.html"
+            test_js = templates_path + "/zigbee2mqtt_ex.js"
+            if os.path.exists(test_html):
+                os.remove(test_html)
+            if os.path.exists(test_js):
+                os.remove(test_js)
 
             Domoticz.Log('Uninstalling plugin custom page completed.')
         except Exception as e:
             Domoticz.Error('Error during uninstalling plugin custom page')
             Domoticz.Error(repr(e))
+
 
 
 global _plugin
