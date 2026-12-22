@@ -1,0 +1,24 @@
+name: DomoticzEx migration tests
+
+on:
+  push:
+    branches:
+      - feature/domoticzex-device-expansion
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  domoticzex-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python sources
+        run: python -m compileall -q .
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
