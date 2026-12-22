@@ -1,30 +1,188 @@
-import Domoticz
+"""DomoticzEx runtime access layer.
+
+All Domoticz access in the migrated device model goes through this module.
+There is deliberately no fallback to the legacy flat Devices/Device API.
+"""
+
+import DomoticzEx as Domoticz
 import plugin
+
+from domoticzex_identity import (
+    allocate_unit,
+    group_parent_device_id,
+    parent_device_id,
+    storage_key_for_parent,
+)
+
 
 def log(message):
     return Domoticz.Log(message)
 
+
 def error(message):
     return Domoticz.Error(message)
+
 
 def debug(message):
     return Domoticz.Debug(message)
 
+
 def get_devices():
     return plugin.Devices
 
-def get_first_available_unit():
+
+def get_parent_device_id(device_data):
+    """Resolve the parent identity for a Zigbee endpoint or group."""
+    if not isinstance(device_data, dict):
+        raise ValueError("device_data must be a dictionary")
+    if device_data.get("type") == "Group":
+        return group_parent_device_id(device_data.get("friendly_name"))
+    return parent_device_id(device_data.get("ieee_addr"))
+
+
+def get_group_parent_device_id(group_name):
+    return group_parent_device_id(group_name)
+
+
+def _configuration():
+    config = Domoticz.Configuration()
+    if config is None:
+        return {}
+    if not isinstance(config, dict):
+        raise RuntimeError("DomoticzEx.Configuration() did not return a dictionary")
+    return config
+
+
+def get_unit_assignments(parent_id):
+    """Read and validate the persistent alias-to-Unit map for a parent."""
+    key = storage_key_for_parent(parent_id)
+    value = _configuration().get(key, {})
+    if not isinstance(value, dict):
+        raise RuntimeError("Stored DomoticzEx Unit map is not a dictionary: " + parent_id)
+
+    # Validate the entire map before any caller can use or extend it.
+    validated = {}
+    allocate_unit("__validation__", validated) if False else None
+    used = set()
+    for alias, unit in value.items():
+        if not isinstance(alias, str) or not alias or "_" in alias:
+            raise RuntimeError("Invalid alias in stored DomoticzEx Unit map: " + repr(alias))
+        if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
+            raise RuntimeError("Invalid Unit in stored DomoticzEx Unit map: " + repr(unit))
+        if unit in used:
+            raise RuntimeError("Duplicate Unit in stored DomoticzEx Unit map: " + str(unit))
+        used.add(unit)
+        validated[alias] = unit
+    return validated
+
+
+def save_unit_assignments(parent_id, assignments):
+    """Persist a validated alias-to-Unit map through DomoticzEx Configuration."""
+    key = storage_key_for_parent(parent_id)
+    # Revalidate via allocator without modifying the caller's mapping.
+    snapshot = dict(assignments)
+    used = set()
+    for alias, unit in snapshot.items():
+        if not isinstance(alias, str) or not alias or "_" in alias:
+            raise ValueError("invalid alias in Unit map: " + repr(alias))
+        if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
+            raise ValueError("invalid Unit in Unit map: " + repr(unit))
+        if unit in used:
+            raise ValueError("duplicate Unit in Unit map: " + str(unit))
+        used.add(unit)
+
+    config = _configuration()
+    config[key] = snapshot
+    Domoticz.Configuration(config)
+
+
+def reserve_unit(parent_id, alias):
+    """Return a stable Unit for alias, persisting new assignments before creation."""
+    assignments = get_unit_assignments(parent_id)
+    previous = assignments.get(alias)
+    unit = allocate_unit(alias, assignments)
+    if previous is None:
+        save_unit_assignments(parent_id, assignments)
+    return unit
+
+
+def get_unit_for_alias(parent_id, alias):
+    return get_unit_assignments(parent_id).get(alias)
+
+
+def get_unit(parent_id, unit):
     devices = get_devices()
+    if devices is None or parent_id not in devices:
+        return None
+    parent = devices[parent_id]
+    units = getattr(parent, "Units", None)
+    if units is None:
+        return None
+    return units.get(unit)
 
-    for i in range(1, 254):
-        if i not in devices:
-            return i
 
-def get_plugin_config(key = None):
+def get_existing_unit(parent_id, unit):
+    return get_unit(parent_id, unit)
+
+
+def create_unit(unit, parent_id, name, **device_options):
+    """Create one DomoticzEx child Unit and verify that Domoticz accepted it."""
+    if not isinstance(unit, int) or isinstance(unit, bool) or not 1 <= unit <= 254:
+        raise ValueError("DomoticzEx Unit must be an integer in the range 1..254")
+    if not isinstance(parent_id, str) or not parent_id.startswith("Z2MEX_"):
+        raise ValueError("Refusing to create a Unit outside the Z2MEX namespace")
+    if not name:
+        raise ValueError("DomoticzEx Unit name must not be empty")
+
+    existing = get_unit(parent_id, unit)
+    if existing is not None:
+        return existing
+
+    Domoticz.Unit(
+        DeviceID=parent_id,
+        Unit=unit,
+        Name=name,
+        **device_options
+    ).Create()
+
+    created = get_unit(parent_id, unit)
+    if created is None:
+        raise RuntimeError(
+            "DomoticzEx did not expose created Unit " + parent_id + "/" + str(unit)
+        )
+    return created
+
+
+def create_transport_unit(parent_id, unit, name, **device_options):
+    """Create or reuse a dedicated transport Unit in the isolated namespace."""
+    existing = get_unit(parent_id, unit)
+    if existing is not None:
+        return existing
+    return create_unit(unit, parent_id, name, **device_options)
+
+
+def update_device(device, values):
+    """Update an existing DomoticzEx Unit using its property/update contract."""
+    if device is None:
+        raise ValueError("Cannot update a missing DomoticzEx Unit")
+    for key, value in values.items():
+        setattr(device, key, value)
+    device.Update()
+
+
+def delete_unit(parent_id, unit):
+    """Delete only the specified child Unit; never delete a parent implicitly."""
+    device = get_unit(parent_id, unit)
+    if device is None:
+        return False
+    device.Delete()
+    return True
+
+
+def get_plugin_config(key=None):
     config = {
         "trackLinkQuality": False if plugin.Parameters["Mode4"] == 'No' else True,
         "useBatteryDevices": False if plugin.Parameters["Mode5"] == 'No' else True,
         "blackList": plugin.Parameters["Mode2"]
     }
-
     return config[key] if key in config else config
