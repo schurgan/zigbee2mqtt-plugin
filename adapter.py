@@ -59,12 +59,17 @@ class UniversalAdapter(Adapter):
             domoticz.debug(msg)
         else:
             domoticz.log(msg)
-            
+
     def _add_features(self, features):
         for item in features:
             self._add_feature(item)
 
     def _add_feature(self, item):
+        # This is a Zigbee2MQTT configuration option, not a user-facing
+        # measurement or control. Do not create a Domoticz Unit for it.
+        if item.get('name') == 'power_on_behavior':
+            return
+
         if item['type'] == 'binary':
             self.add_binary_device(item)
         elif item['type'] == 'enum':
@@ -85,12 +90,12 @@ class UniversalAdapter(Adapter):
 
     def _add_light_feature(self, feature):
         light_features = feature['features']
-        
+
         state = self._get_feature(light_features, 'state')
         brightness = self._get_feature(light_features, 'brightness')
         color_temp = self._get_feature(light_features, 'color_temp')
         color = self._get_feature(light_features, 'color_xy')
-        
+
         alias = 'light'
         devices = domoticz.get_devices()
 
@@ -120,15 +125,15 @@ class UniversalAdapter(Adapter):
         else:
             domoticz.error(self.name + ': can not find appropriate device type to handle light feature')
             domoticz.debug(json.dumps(feature))
-            
+
         if device:
             device.feature = feature
             self.devices.append(device)
-        
+
         # Add rest light features
         for item in light_features:
             name = item['name']
-            
+
             if name != 'state' and name != 'brightness' and name != 'color_temp' and name != 'color_xy':
                 self._add_feature(item)
 
@@ -280,7 +285,7 @@ class UniversalAdapter(Adapter):
             topic = self.name + '/' + ((feature['endpoint'] + '/set') if 'endpoint' in feature else 'set')
             key = feature['property']
             value = feature['value_on'] if command.upper() == 'ON' else feature['value_off']
-                
+
             return {
                 'topic': topic,
                 'payload': json.dumps({
