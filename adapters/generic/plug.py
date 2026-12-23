@@ -97,7 +97,25 @@ class PlugAdapter(OnOffSwitchAdapter):
         if self.power_sensor is not None and power_unit is not None:
             old_power = domoticz.get_unit(parent_id, power_unit)
             old_type = getattr(old_power, 'TypeName', None)
-            if old_power is not None and old_type != 'kWh':
+            old_options = getattr(old_power, 'Options', None) or {}
+            energy_meter_mode = (
+                old_options.get('EnergyMeterMode')
+                if isinstance(old_options, dict) else None
+            )
+            is_kwh_meter = (
+                str(old_type or '').strip().lower() == 'kwh'
+                or str(energy_meter_mode or '').strip().lower() in {'1', 'true', 'yes'}
+            )
+
+            # Only migrate a positively identified legacy sensor. DomoticzEx
+            # may expose an energy meter with a TypeName other than "kWh"
+            # (or without TypeName); EnergyMeterMode is the persistent
+            # discriminator. Treat an unknown type conservatively: retaining
+            # the existing Unit is safer than creating another power device.
+            is_known_legacy_sensor = (
+                old_power is not None and old_type is not None and not is_kwh_meter
+            )
+            if is_known_legacy_sensor:
                 # Domoticz does not safely convert a Custom sensor into a kWh
                 # meter in place. Keep its history and reserve its Unit under
                 # an archive alias; the new kWh meter receives a fresh Unit.
@@ -110,6 +128,11 @@ class PlugAdapter(OnOffSwitchAdapter):
                         '_legacy_duplicate_power_' + str(power_unit) + '_' + str(suffix)
                     )
                 domoticz.migrate_unit_alias(parent_id, 'power', archive_alias)
+            elif old_power is not None and not is_kwh_meter:
+                domoticz.debug(
+                    'Keeping existing power Unit ' + str(power_unit) + ' for '
+                    + parent_id + ': DomoticzEx type is unknown; refusing duplicate migration.'
+                )
 
         super().register()
 
