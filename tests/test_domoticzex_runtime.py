@@ -479,6 +479,65 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertNotEqual(new_power_unit, 5)
         self.assertEqual(self.runtime.get_unit(parent, new_power_unit).TypeName, "kWh")
 
+    def test_re_registering_existing_energy_meter_never_allocates_duplicate_power_unit(self):
+        from adapters.generic.plug import PlugAdapter
+
+        data = {
+            "type": "Router",
+            "ieee_address": "0x00124b001234abcd",
+            "friendly_name": "Metered plug",
+            "definition": {
+                "model": "Metered plug",
+                "exposes": [
+                    {"type": "binary", "name": "state", "access": 3},
+                    {"type": "numeric", "name": "power", "access": 1},
+                    {"type": "numeric", "name": "energy", "access": 1},
+                ]
+            }
+        }
+
+        first = PlugAdapter(fake_plugin.Devices)
+        first.name = data["friendly_name"]
+        first.zigbee_device = data
+        first.register()
+
+        parent = self.runtime.get_parent_device_id({
+            "ieee_addr": data["ieee_address"],
+            "friendly_name": data["friendly_name"],
+        })
+        original_unit = self.runtime.get_unit_for_alias(parent, "power")
+        meter = self.runtime.get_unit(parent, original_unit)
+        self.assertIsNotNone(meter)
+        self.assertEqual(meter.TypeName, "kWh")
+
+        # DomoticzEx can report a different TypeName for the same energy
+        # meter. EnergyMeterMode must prevent the legacy migration path.
+        meter.TypeName = "Usage"
+        meter.Options = {"EnergyMeterMode": "1"}
+
+        second = PlugAdapter(fake_plugin.Devices)
+        second.name = data["friendly_name"]
+        second.zigbee_device = data
+        second.register()
+
+        self.assertEqual(self.runtime.get_unit_for_alias(parent, "power"), original_unit)
+        self.assertIs(self.runtime.get_unit(parent, original_unit), meter)
+        self.assertEqual(
+            self.runtime.get_unit_assignments(parent),
+            {"switch": 1, "power": original_unit}
+        )
+        self.assertEqual(sorted(fake_plugin.Devices[parent].Units.keys()), [1, original_unit])
+
+        # An absent TypeName is also ambiguous and must not trigger migration.
+        meter.TypeName = None
+        meter.Options = {}
+        third = PlugAdapter(fake_plugin.Devices)
+        third.name = data["friendly_name"]
+        third.zigbee_device = data
+        third.register()
+        self.assertEqual(self.runtime.get_unit_for_alias(parent, "power"), original_unit)
+        self.assertEqual(sorted(fake_plugin.Devices[parent].Units.keys()), [1, original_unit])
+
     def test_plug_power_prefers_direct_value_and_calculates_fallback(self):
         from adapters.generic.plug import PlugAdapter
         from zigbee_message import ZigbeeMessage
