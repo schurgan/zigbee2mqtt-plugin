@@ -505,7 +505,9 @@ class DomoticzExRuntimeTests(unittest.TestCase):
             "ieee_addr": data["ieee_address"],
             "friendly_name": data["friendly_name"],
         })
-        original_unit = self.runtime.get_unit_for_alias(parent, "power")
+        original_assignments = self.runtime.get_unit_assignments(parent)
+        original_units = sorted(original_assignments.values())
+        original_unit = original_assignments["power"]
         meter = self.runtime.get_unit(parent, original_unit)
         self.assertIsNotNone(meter)
         self.assertEqual(meter.TypeName, "kWh")
@@ -524,9 +526,9 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         self.assertIs(self.runtime.get_unit(parent, original_unit), meter)
         self.assertEqual(
             self.runtime.get_unit_assignments(parent),
-            {"switch": 1, "power": original_unit}
+            original_assignments
         )
-        self.assertEqual(sorted(fake_plugin.Devices[parent].Units.keys()), [1, original_unit])
+        self.assertEqual(sorted(fake_plugin.Devices[parent].Units.keys()), original_units)
 
         # An absent TypeName is also ambiguous and must not trigger migration.
         meter.TypeName = None
@@ -536,7 +538,11 @@ class DomoticzExRuntimeTests(unittest.TestCase):
         third.zigbee_device = data
         third.register()
         self.assertEqual(self.runtime.get_unit_for_alias(parent, "power"), original_unit)
-        self.assertEqual(sorted(fake_plugin.Devices[parent].Units.keys()), [1, original_unit])
+        self.assertEqual(
+            self.runtime.get_unit_assignments(parent),
+            original_assignments
+        )
+        self.assertEqual(sorted(fake_plugin.Devices[parent].Units.keys()), original_units)
 
     def test_plug_power_prefers_direct_value_and_calculates_fallback(self):
         from adapters.generic.plug import PlugAdapter
