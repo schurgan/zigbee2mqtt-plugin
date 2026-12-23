@@ -11,6 +11,7 @@ from adapters.ewelink import ewelink_adapters
 from adapters.feibit import feibit_adapters
 from adapters.generic.motion_sensor import MotionSensorAdapter
 from adapters.generic.motion_temp_sensor import MotionAndTemperatureSensorAdapter
+from adapters.generic.on_off_kwh import OnOffKwhAdapter
 from adapters.generic.plug import PlugAdapter
 from adapters.generic.smoke_sensor import SmokeSensorAdapter
 from adapters.generic.temperature_sensor import TemperatureSensorAdapter
@@ -94,7 +95,7 @@ adapter_by_model = dict({
     # Hive
     'HALIGHTDIMWWB22': DimmableBulbAdapter,     # Hive Active smart bulb white LED (B22)
     'HALIGHTDIMWWE27': DimmableBulbAdapter,     # Hive Active light dimmable
-    '1613V': PlugAdapter,                   # Hive Active plug
+    '1613V': OnOffKwhAdapter,                   # Hive Active plug
     # Iris
     '3320-L': ContactAdapter,           # Iris Contact sensor
     '3326-L': MotionAndTemperatureSensorAdapter,    # Iris Motion and temperature sensor
@@ -114,7 +115,7 @@ adapter_by_model = dict({
     # Netvox
     'Z809A': PlugAdapter,               # Netvox Power socket with power consumption monitoring
     # NET2GRID
-    'N2G-SP': PlugAdapter,          # NET2GRID N2G-SP
+    'N2G-SP': OnOffKwhAdapter,          # NET2GRID N2G-SP
     # Nue
     'HGZB-02A': DimmableBulbAdapter,    # Nue / 3A ZigBee smart light controller
     # Oujiabao
@@ -129,7 +130,7 @@ adapter_by_model = dict({
     'ROB_200-004-0': DimmableBulbAdapter,   # ROBB ZigBee AC phase-cut dimmer
     'ROB_200-014-0': DimmableBulbAdapter,   # ROBB ZigBee AC phase-cut rotary dimmer
     # Salus
-    'SP600': PlugAdapter,               # Salus Smart plug
+    'SP600': OnOffKwhAdapter,               # Salus Smart plug
     # Sengled
     'E1ACA4ABE38A': DimmableBulbAdapter,    # Sengled Element downlight smart LED bulb
     'E11-G13': DimmableBulbAdapter,         # Sengled Element Classic (A19)

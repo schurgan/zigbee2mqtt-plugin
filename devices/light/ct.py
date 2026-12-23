@@ -1,6 +1,5 @@
 import json
-import DomoticzEx as Domoticz
-import domoticz
+import Domoticz
 from devices.light.dimmer import DimmerLight
 
 
@@ -8,7 +7,7 @@ class CTLight(DimmerLight):
     MAX_CT_VALUE = 255
 
     def create_device(self, unit, device_id, device_name):
-        return domoticz.create_unit(unit, device_id, device_name, Type=241, Subtype=8, Switchtype=7)
+        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, Type=241, Subtype=8, Switchtype=7).Create()
 
     def set_color_temp_feature(self, feature):
         self.color_temp_feature = feature

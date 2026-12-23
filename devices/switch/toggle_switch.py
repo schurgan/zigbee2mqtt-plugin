@@ -1,4 +1,4 @@
-import DomoticzEx as Domoticz
+import Domoticz
 from devices.switch.on_off_switch import OnOffSwitch
 
 

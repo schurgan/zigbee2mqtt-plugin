@@ -1,10 +1,10 @@
 define([
     'app',
-    '../templates/zigbee2mqtt_ex/viz',
-    '../templates/zigbee2mqtt_ex/viz.full.render',
-    '../templates/zigbee2mqtt_ex/leaflet',
-    '../templates/zigbee2mqtt_ex/zigbee_devices',
-    '../templates/zigbee2mqtt_ex/zigbee_groups',
+    '../templates/zigbee2mqtt/viz',
+    '../templates/zigbee2mqtt/viz.full.render',
+    '../templates/zigbee2mqtt/leaflet',
+    '../templates/zigbee2mqtt/zigbee_devices',
+    '../templates/zigbee2mqtt/zigbee_groups',
     'app/devices/Devices.js'
 ],
 function(app, Viz, vizRenderer, leaflet) {
@@ -119,7 +119,7 @@ function(app, Viz, vizRenderer, leaflet) {
 
             refreshDomoticzDevices().then(function() {
                 $ctrl.pluginApiDevices = $ctrl.devices.filter(function(device) {
-                    return device.Name && device.Name.indexOf('Zigbee2MQTT API Transport') !== -1 && device.Unit === 1
+                    return device.Unit === 255
                 });
 
                 if ($ctrl.pluginApiDevices.length > 0) {
@@ -240,7 +240,7 @@ function(app, Viz, vizRenderer, leaflet) {
                     if (response.result !== undefined) {
                         $ctrl.devices = response.result
                             .filter(function(device) {
-                                return device.HardwareType === 'Zigbee2MQTTEx'
+                                return device.HardwareType === 'Zigbee2MQTT'
                             })
                             .map(function(device) {
                                 return new Device(device)

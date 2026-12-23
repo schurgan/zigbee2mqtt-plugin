@@ -1,6 +1,5 @@
 import json
-import DomoticzEx as Domoticz
-import domoticz
+import Domoticz
 from devices.device import Device
 
 class BaseRGBWLight(Device):
@@ -89,7 +88,7 @@ class BaseRGBWLight(Device):
                 payload['nValue'] = device.nValue
             if not 'sValue' in payload:
                 payload['sValue'] = device.sValue            
-            domoticz.update_device(device, payload)
+            device.Update(**payload)
         else:
             Domoticz.Debug("no usable data in message... hearbeat message???")
         

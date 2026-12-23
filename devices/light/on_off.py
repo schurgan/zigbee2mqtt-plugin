@@ -1,5 +1,4 @@
-import DomoticzEx as Domoticz
-import domoticz
+import Domoticz
 from devices.device import Device
 
 
@@ -9,7 +8,7 @@ class OnOffLight(Device):
         self.icon = 1
 
     def create_device(self, unit, device_id, device_name):
-        return domoticz.create_unit(unit, device_id, device_name, TypeName="Switch", Image=self.icon)
+        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, TypeName="Switch", Image=self.icon).Create()
 
     def set_state_feature(self, feature):
         self.state_feature = feature

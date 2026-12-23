@@ -1,5 +1,4 @@
-import DomoticzEx as Domoticz
-import domoticz
+import Domoticz
 from devices.device import Device
 
 
@@ -32,7 +31,7 @@ class SelectorSwitch(Device):
         options['LevelOffHiddden'] = 'false'
         options['SelectorStyle'] = self.selector_style
 
-        return domoticz.create_unit(unit, device_id, device_name, TypeName="Selector Switch", Options=options, Image=self.icon)
+        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, TypeName="Selector Switch", Options=options, Image=self.icon).Create()
 
     def get_numeric_value(self, value, device):
         return 1 if self.get_string_value(value, device) != '0' else 0
@@ -52,7 +51,7 @@ class SelectorSwitch(Device):
 
         Domoticz.Debug('Command "' + command + ' (' + str(level) + ')" from device "' + device.Name + '"')
 
-        domoticz.update_device(device, {
-            'nValue': 1 if level > 0 else 0,
-            'sValue': str(level)
-        })
+        device.Update(
+            nValue=1 if level > 0 else 0,
+            sValue=str(level)
+        )

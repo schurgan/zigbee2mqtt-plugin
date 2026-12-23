@@ -1,11 +1,10 @@
-import DomoticzEx as Domoticz
-import domoticz
+import Domoticz
 from devices.device import Device
 
 
 class LevelSwitch(Device):
     def create_device(self, unit, device_id, device_name):
-        return domoticz.create_unit(unit, device_id, device_name, Type=244, Subtype=73, Switchtype=7)
+        return Domoticz.Device(Unit=unit, DeviceID=device_id, Name=device_name, Type=244, Subtype=73, Switchtype=7).Create()
 
     def get_numeric_value(self, value, device):
         return 1 if value > 0 else 0

@@ -1,4 +1,6 @@
-import DomoticzEx as Domoticz
+import Domoticz
+
+
 class APICommand():
     def __init__(self, request_id, on_command):
         self.request_id = request_id
